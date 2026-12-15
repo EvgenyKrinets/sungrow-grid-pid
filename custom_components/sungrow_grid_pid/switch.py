@@ -104,7 +104,30 @@ class TariffDaySwitch(SwitchEntity):
         self.async_write_ha_state()
 
 
+class ImportSwitch(SwitchEntity):
+    _attr_name = "SEM Import Control"
+    _attr_unique_id = "sungrow_energy_manager_import_control"
+    _attr_should_poll = False
+    _attr_has_entity_name = False
+
+    def __init__(self, manager):
+        self.manager = manager
+        self.entity_id = "switch.sem_import_control"
+
+    @property
+    def is_on(self):
+        return self.manager.import_enabled
+
+    async def async_turn_on(self, **kwargs):
+        await self.manager.set_import(True)
+        self.async_write_ha_state()
+
+    async def async_turn_off(self, **kwargs):
+        await self.manager.set_import(False)
+        self.async_write_ha_state()
+
+
 async def async_setup_entry(hass, entry, async_add_entities):
     manager = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities([ManagerSwitch(manager), ManagerSwitch(manager, True), ManagerSwitch(manager, tariff=True),
+    async_add_entities([ImportSwitch(manager), ManagerSwitch(manager), ManagerSwitch(manager, True), ManagerSwitch(manager, tariff=True),
                         *(TariffDaySwitch(manager, day) for day in range(7))])

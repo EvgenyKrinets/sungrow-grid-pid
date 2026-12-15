@@ -2,6 +2,14 @@
 
 The latest stable release is documented in [GitHub Releases](https://github.com/EvgenyKrinets/sungrow-grid-pid/releases). This project retains the historical domain `sungrow_grid_pid` for upgrade compatibility.
 
+## v4.1.0 — Bidirectional Import Control
+- Independent import switch; default 15000 W target, 500 W tolerance, 2 s delay.
+- Signed incremental discharge limit changes, bounded by original limit and entity range.
+- Restore original limit on disable; respect external changes and coordinate with tariff and morning discharge.
+- Fresh readings, valid units, SOC and reserve safeguards.
+- Native number/switch/sensor entities, RU/EN/HE dashboard and setup guide.
+- Regression tests for import arithmetic.
+
 ## v4.0.9 — Product documentation and image refresh
 
 - Regenerated the high-resolution product banner with a Night Tariff feature panel, keeping the original marketing image archived.

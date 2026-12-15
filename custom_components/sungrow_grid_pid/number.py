@@ -5,6 +5,9 @@ from homeassistant.helpers.restore_state import RestoreEntity
 from .const import DOMAIN
 
 PARAMETERS = {
+    "import_target": ("Import Target SP", 0, 25000, 100, "W", 15000),
+    "import_dead_band": ("Import Dead Band", 0, 10000, 100, "W", 500),
+    "import_delay": ("Import Delay Time", 0, 300, 1, "s", 2),
     "export_target": ("Export Target SP", 0, 17000, 100, "W", 10000),
     "dead_band": ("Export Dead Band", 0, 10000, 100, "W", 1000),
     "delay": ("Export Delay Time", 0, 86400, 1, "s", 600),

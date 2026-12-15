@@ -10,6 +10,7 @@ from homeassistant.core import callback
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
 from .tariff import is_discount_time
+from .import_control import next_limit
 
 _LOGGER = logging.getLogger(__name__)
 OLD_AUTOMATION = "automation.simple_grid_battery_controller"
@@ -34,6 +35,15 @@ class EnergyManager:
         self.enabled = False
         self.morning_enabled = False
         self.tariff_enabled = False
+        self.import_enabled = False
+        self.import_status = "Import off"
+        self.import_step = 0.0
+        self.import_baseline = None
+        self.import_last_command = None
+        self.import_direction = 0
+        self.import_since = None
+        self.import_last_sample = None
+        self.import_settle_until = 0.0
         self._saved_tariff_enabled = None
         self.tariff_start = time(23, 0)
         self.tariff_end = time(7, 0)
@@ -48,6 +58,9 @@ class EnergyManager:
         self._resume_retry_at = 0.0
         self.exit_requested = False
         self.params = {
+            "import_target": 15000.0,
+            "import_dead_band": 500.0,
+            "import_delay": 2.0,
             "export_target": 10000.0,
             "dead_band": 1000.0,
             "delay": 600.0,
@@ -74,6 +87,9 @@ class EnergyManager:
             "enabled": self.enabled,
             "morning_enabled": self.morning_enabled,
             "tariff_enabled": self.tariff_enabled,
+            "import_enabled": self.import_enabled,
+            "import_baseline": self.import_baseline,
+            "import_last_command": self.import_last_command,
             "tariff_days": sorted(self.tariff_days),
             "forced": self.forced,
             "exit_requested": self.exit_requested,
@@ -110,6 +126,144 @@ class EnergyManager:
                 if state.state == "on":
                     await self.hass.services.async_call("automation", "turn_off", {"entity_id": state.entity_id}, blocking=True)
 
+    def _import_values(self):
+        source = self.hass.states.get("sensor.import_power")
+        limit = self.hass.states.get("number.battery_max_discharge_power")
+        if source is None or limit is None:
+            return None
+        if source.attributes.get("unit_of_measurement") != "W" or limit.attributes.get("unit_of_measurement") != "W":
+            return None
+        try:
+            actual = float(source.state)
+            current = float(limit.state)
+            low = float(limit.attributes["min"])
+            high = float(limit.attributes["max"])
+            step = float(limit.attributes["step"])
+            if not all(math.isfinite(x) for x in (actual,current,low,high,step)) or not (0 <= actual and 0 <= low <= current <= high and step > 0):
+                return None
+            return source, actual, current, low, high, step
+        except (ValueError, TypeError, KeyError):
+            return None
+
+    async def _write_import_limit(self, value):
+        await self.hass.services.async_call("number", "set_value",
+            {"entity_id": "number.battery_max_discharge_power", "value": value}, blocking=True)
+
+    async def _release_import(self):
+        """Restore only a limit still owned by this controller; never overwrite an external change."""
+        self.import_direction = 0
+        self.import_since = None
+        self.import_step = 0.0
+        if self.import_baseline is None:
+            return True
+        state = self.hass.states.get("number.battery_max_discharge_power")
+        try:
+            current = float(state.state)
+            low = float(state.attributes["min"])
+            high = float(state.attributes["max"])
+            if not all(math.isfinite(x) for x in (current,low,high)) or not low <= self.import_baseline <= high:
+                raise ValueError("Invalid restore range")
+            if current == self.import_last_command:
+                await self._write_import_limit(self.import_baseline)
+        except Exception:
+            self.import_status = "Import restore pending"
+            self.notify()
+            return False
+        self.import_baseline = self.import_last_command = None
+        self.import_settle_until = self.hass.loop.time() + 2
+        await self.persist()
+        return True
+
+    async def set_import(self, enabled):
+        async with self._tick_lock:
+            self.import_enabled = enabled
+            if not enabled:
+                restored = await self._release_import()
+                self.import_status = "Import off" if restored else "Import restore pending"
+            else:
+                self.import_status = "Import waiting"
+                self.import_since = None
+                self.import_direction = 0
+            await self.persist()
+            self.notify()
+
+    async def _tick_import(self):
+        if not self.import_enabled:
+            if self.import_baseline is not None:
+                await self._release_import()
+            return
+        if self.forced or self._resume_scene_pending:
+            self.import_status = "Import paused"
+            self.notify()
+            return
+        now = self.hass.loop.time()
+        if now < self.import_settle_until:
+            return
+        values = self._import_values()
+        soc = numeric(self.hass, self.setting("soc_entity"))
+        reserve = numeric(self.hass, self.setting("reserve_soc_entity"))
+        if values is None or soc is None or reserve is None or not 0 <= reserve < soc <= 100:
+            restored = await self._release_import()
+            self.import_status = "Import inputs unavailable" if restored else "Import restore pending"
+            self.notify()
+            return
+        source, actual, current, low, high, step = values
+        # Require fresh Modbus reports before making another adjustment.
+        stamp = getattr(source, "last_reported", None) or getattr(source, "last_updated", None)
+        if stamp is None or (datetime.now(stamp.tzinfo)-stamp).total_seconds() > 15:
+            restored = await self._release_import()
+            self.import_status = "Import inputs unavailable" if restored else "Import restore pending"
+            self.notify()
+            return
+        if self.import_baseline is not None and current != self.import_last_command:
+            # A scene or manual command changed the limit; do not fight it.
+            self.import_baseline = self.import_last_command = None
+            self.import_since = None
+            self.import_direction = 0
+            await self.persist()
+        target = self.params["import_target"]
+        band = self.params["import_dead_band"]
+        delay = self.params["import_delay"]
+        error = actual-target
+        direction = 1 if error > band else -1 if error < -band and self.import_baseline is not None else 0
+        self.import_step = error if direction else 0.0
+        if not direction:
+            self.import_direction = 0
+            self.import_since = None
+            self.import_status = "Import within limits"
+            self.notify()
+            return
+        if direction != self.import_direction:
+            self.import_direction = direction
+            self.import_since = now
+        if self.import_since is None:
+            self.import_since = now
+        if now-self.import_since < delay or stamp == self.import_last_sample:
+            self.import_status = "Import waiting"
+            self.notify()
+            return
+        baseline = current if self.import_baseline is None else self.import_baseline
+        desired = next_limit(actual,target,band,current,baseline,low,high,step)
+        self.import_step = desired-current
+        self.import_last_sample = stamp
+        self.import_since = now
+        if desired == current:
+            self.import_status = "Import discharge limit reached" if direction > 0 else "Import within limits"
+            self.notify()
+            return
+        # Persist ownership before writing; restart can recover the previous limit.
+        self.import_baseline = baseline
+        self.import_last_command = desired
+        await self.persist()
+        try:
+            await self._write_import_limit(desired)
+            self.import_status = "Import compensation active"
+        except Exception:
+            _LOGGER.exception("Import control write failed")
+            self.import_status = "Import command failed"
+        self.import_settle_until = now + max(2,delay)
+        self.notify()
+
     def _tariff_now(self):
         from zoneinfo import ZoneInfo
         return datetime.now(ZoneInfo(self.hass.config.time_zone))
@@ -144,6 +298,8 @@ class EnergyManager:
             self._tariff_retry_at = self.hass.loop.time() + 30
             self.notify()
             return False
+        if not await self._release_import():
+            return False
         try:
             await self.hass.services.async_call(
                 "scene", "turn_on", {"entity_id": scene}, blocking=True
@@ -154,6 +310,7 @@ class EnergyManager:
             self._tariff_retry_at = self.hass.loop.time() + 30
             self.notify()
             return False
+        self.import_settle_until = self.hass.loop.time() + 2
         self._tariff_applied_mode = desired
         self._tariff_retry_at = 0.0
         self._resume_scene_pending = False
@@ -218,6 +375,8 @@ class EnergyManager:
         if not scene or state is None or state.state == "unavailable":
             self.status = "Waiting for Self-Consumption scene"
             return False
+        if not await self._release_import():
+            return False
         try:
             await self.hass.services.async_call(
                 "scene", "turn_on", {"entity_id": scene}, blocking=True
@@ -226,6 +385,7 @@ class EnergyManager:
             _LOGGER.exception("SEM could not restore Self-Consumption scene")
             self.status = "ERROR: Self-Consumption scene failed"
             return False
+        self.import_settle_until = self.hass.loop.time() + 2
         self.status = "Grid Target active" if self.enabled else "Stopped"
         return True
 
@@ -307,6 +467,8 @@ class EnergyManager:
             self._resume_retry_at = self.hass.loop.time() + 30
 
     async def begin_forced(self):
+        if not await self._release_import():
+            return
         soc = numeric(self.hass, self.setting("soc_entity"))
         reserved = numeric(self.hass, self.setting("reserve_soc_entity"))
         if soc is None or reserved is None:
@@ -486,7 +648,9 @@ class EnergyManager:
                 return
 
         if self.tariff_enabled:
-            await self.apply_tariff(now)
+            if not await self.apply_tariff(now):
+                return
+        await self._tick_import()
         if not self.enabled:
             return
 
@@ -570,6 +734,13 @@ async def setup_manager(hass, entry):
         prior.get("tariff_enabled") if isinstance(prior.get("tariff_enabled"), bool) else None
     )
     manager.tariff_enabled = manager._saved_tariff_enabled is True
+    manager.import_enabled = prior.get("import_enabled") is True
+    for key in ("import_baseline", "import_last_command"):
+        value = prior.get(key)
+        if type(value) in (int,float) and math.isfinite(value) and value >= 0:
+            setattr(manager,key,value)
+    if manager.import_last_command is None:
+        manager.import_baseline = None
     saved_days = prior.get("tariff_days")
     if isinstance(saved_days, list) and all(type(day) is int and 0 <= day <= 6 for day in saved_days):
         manager.tariff_days = set(saved_days)

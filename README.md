@@ -25,12 +25,13 @@ A Home Assistant integration for **stable solar export**, **scheduled morning ba
 
 This is a **Home Assistant control integration**, not an official Sungrow product. It uses entities already supplied by your Sungrow/Modbus integration and does not replace the inverter's safety functions, BMS protections, or certified grid-export limit.
 
-## Three modes. One energy strategy.
+## Four modes. One energy strategy.
 
 | Mode | Your goal | What SEM controls |
 |:--|:--|:--|
 | **Grid Target** | Hold export near a chosen target without chasing every cloud | Changes the **maximum battery charge power** in steps after a persistent error |
 | **Morning Discharge** | Free battery capacity before the next solar production peak | Schedules **Battery Forced Discharge** with SOC and backup-reserve safeguards |
+| **Import Control** | Reduce grid import peaks | Adjust maximum battery discharge power in both directions |
 | **Night Tariff** | Prefer grid electricity during discounted night hours and preserve battery for daytime | Switches between two **Self-Consumption** scenes according to time and weekday |
 
 **Night Tariff runs independently of Grid Target.** Morning Forced Discharge takes priority over the tariff scene while it is active. All three modes have native Home Assistant controls and diagnostic status.
@@ -119,6 +120,23 @@ The mode has its own ON/OFF switch, remembers its state after a restart, and doe
 **Check the scene before trusting it:** a scene named *no battery discharge* is not proof that it stops discharge. Its inverter settings must actually block discharging. In particular, a **Battery max discharge power = 25,000 W** value does not mean zero discharge.
 
 [**Night Tariff setup guide →**](docs/night-tariff.md) · [**Инструкция на русском →**](docs/night-tariff.ru.md)
+
+## Import Control (v4.1.0)
+
+An independent, opt-in grid-import controller uses `sensor.import_power` and `number.battery_max_discharge_power` (both in W). Default target 15,000 W, dead band 500 W, delay 2 s. After a sustained deviation it adds the signed error (actual import minus target) to the current discharge limit, bounded by the entity's range and step. When import falls below target minus dead band, it reduces its own added compensation, never below the original limit. Disabling restores the original limit if still owned by SEM. External changes are respected. Morning forced discharge has priority; tariff scene changes release compensation before activation. During a discount, temporary assistance can override the scene's discharge limit if the inverter allows it.
+
+The controller requires fresh import readings (15-second freshness limit), valid W units, configured SOC and backup SOC above reserve, and a functioning discharge number. It starts OFF for existing installations. HA's polling, inverter response and BMS may delay or prevent compensation; this is not a certified grid or per-phase current limiter.
+
+| Entity | Purpose |
+|---|---|
+| `switch.sem_import_control` | Enable import control |
+| `number.sem_import_target` | Target W |
+| `number.sem_import_dead_band` | Tolerance W |
+| `number.sem_import_delay` | Delay seconds |
+| `sensor.sem_import_discharge_step` | Signed calculated adjustment W |
+| `sensor.sem_import_status` | Controller diagnostics |
+
+[Import Control guide (EN/RU/HE)](docs/import-control.md)
 
 ## Installation
 

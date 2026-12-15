@@ -127,10 +127,34 @@ class NightTariffStatusSensor(SensorEntity):
         self.async_write_ha_state()
 
 
+class ImportSensor(SensorEntity):
+    _attr_should_poll = False
+
+    def __init__(self, manager, step=False):
+        self.manager, self.step = manager, step
+        self._attr_name = "SEM Import Discharge Step" if step else "SEM Import Status"
+        self._attr_unique_id = "sungrow_energy_manager_import_step" if step else "sungrow_energy_manager_import_status"
+        self.entity_id = "sensor.sem_import_discharge_step" if step else "sensor.sem_import_status"
+        if step:
+            self._attr_native_unit_of_measurement = "W"
+            self._attr_state_class = "measurement"
+
+    @property
+    def native_value(self):
+        return self.manager.import_step if self.step else self.manager.import_status
+
+    async def async_added_to_hass(self):
+        await super().async_added_to_hass()
+        self.manager.add_listener(self.async_write_ha_state)
+        self.async_on_remove(lambda: self.manager.listeners.remove(self.async_write_ha_state))
+
+
 async def async_setup_entry(hass, entry, async_add_entities) -> None:
     charge = entry.options.get("charge_entity", entry.data.get("charge_entity", "number.battery_max_charge_power"))
     from .const import DOMAIN
     async_add_entities([
+        ImportSensor(hass.data[DOMAIN][entry.entry_id]),
+        ImportSensor(hass.data[DOMAIN][entry.entry_id], True),
         ChargeHistorySensor(hass, charge),
         ManagerStatusSensor(hass.data[DOMAIN][entry.entry_id]),
         MorningDischargeStatusSensor(hass.data[DOMAIN][entry.entry_id]),
