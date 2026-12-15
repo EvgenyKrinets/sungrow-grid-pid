@@ -18,3 +18,10 @@ class ImportTests(unittest.TestCase):
     def test_invalid(self):
         with self.assertRaises(ValueError):
             module.next_limit(float("nan"),15000,500,0,0,0,25000,10)
+
+    def test_minimum_ten_watts(self):
+        f=module.next_limit
+        self.assertEqual(f(490,15000,1000,10,10,10,25000,10),10)
+        self.assertEqual(f(490,15000,1000,3000,10,10,25000,10),10)
+        self.assertEqual(f(18000,15000,1000,10,10,10,25000,10),3010)
+        self.assertEqual(f(25000,15000,1000,25000,10,10,25000,10),25000)

@@ -11,3 +11,6 @@ Enable Import Control on the dashboard only after verifying the import and disch
 
 ### v4.1.1 diagnostics / Диагностика / אבחון
 Zero import with no active compensation is normal. При нулевом импорте без активной компенсации ошибки быть не должно. יבוא אפס ללא פיצוי פעיל הוא מצב תקין. Actual discharge changes still require valid SOC, reserve, fresh data and W units.
+
+### v4.1.2
+At the minimum discharge limit (e.g. 10 W), no further reduction is attempted. The adjustment is zero and the timer stops. При минимальном лимите (например 10 Вт) шаг равен нулю и таймер остановлен. במגבלת הפריקה המזערית (למשל 10 W) צעד הוויסות אפס והטיימר נעצר.

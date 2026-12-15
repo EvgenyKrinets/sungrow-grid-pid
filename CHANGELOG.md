@@ -2,6 +2,11 @@
 
 The latest stable release is documented in [GitHub Releases](https://github.com/EvgenyKrinets/sungrow-grid-pid/releases). This project retains the historical domain `sungrow_grid_pid` for upgrade compatibility.
 
+## v4.1.2 — Import limit saturation
+- Stop the adjustment timer and display zero step at the effective minimum or maximum discharge limit.
+- Calculate the achievable bounded step before the delay, rather than displaying the raw import error.
+- Respect the configured device minimum (e.g. 10 W) and original discharge limit; resume when a useful adjustment is possible.
+
 ## v4.1.1 — Import diagnostics and tariff coordination
 - Zero/low import with no active compensation is normal idle operation, even without battery telemetry.
 - Detailed input, SOC, reserve and stale-reading diagnostics in RU/EN/HE; safety checks remain mandatory before discharge adjustment.

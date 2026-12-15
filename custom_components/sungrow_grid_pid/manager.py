@@ -211,7 +211,16 @@ class EnergyManager:
             self.import_step = 0.0
             self.import_direction = 0
             self.import_since = None
-            self.import_status = "Import within limits"
+            limit = self.hass.states.get("number.battery_max_discharge_power")
+            current = numeric(self.hass, "number.battery_max_discharge_power")
+            at_minimum = False
+            if limit is not None and current is not None:
+                try:
+                    minimum = float(limit.attributes["min"])
+                    at_minimum = math.isfinite(minimum) and current <= minimum
+                except (KeyError, ValueError, TypeError):
+                    pass
+            self.import_status = "Import discharge minimum reached" if actual < target-band and at_minimum else "Import within limits"
             self.notify()
             return
         values = self._import_values()
@@ -254,7 +263,17 @@ class EnergyManager:
         delay = self.params["import_delay"]
         error = actual-target
         direction = 1 if error > band else -1 if error < -band and self.import_baseline is not None else 0
-        self.import_step = error if direction else 0.0
+        baseline = current if self.import_baseline is None else self.import_baseline
+        desired = next_limit(actual,target,band,current,baseline,low,high,step) if direction else current
+        self.import_step = desired - current
+        # Stop at the effective floor/ceiling before starting a delay or
+        # waiting for a new sample. No impossible adjustment is displayed.
+        if direction and desired == current:
+            self.import_direction = 0
+            self.import_since = None
+            self.import_status = "Import discharge limit reached" if direction > 0 else "Import discharge minimum reached"
+            self.notify()
+            return
         if not direction:
             self.import_direction = 0
             self.import_since = None
@@ -270,15 +289,8 @@ class EnergyManager:
             self.import_status = "Import waiting"
             self.notify()
             return
-        baseline = current if self.import_baseline is None else self.import_baseline
-        desired = next_limit(actual,target,band,current,baseline,low,high,step)
-        self.import_step = desired-current
         self.import_last_sample = stamp
         self.import_since = now
-        if desired == current:
-            self.import_status = "Import discharge limit reached" if direction > 0 else "Import within limits"
-            self.notify()
-            return
         # Persist ownership before writing; restart can recover the previous limit.
         self.import_baseline = baseline
         self.import_last_command = desired
