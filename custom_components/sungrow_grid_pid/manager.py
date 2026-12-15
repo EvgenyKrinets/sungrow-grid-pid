@@ -199,12 +199,40 @@ class EnergyManager:
         now = self.hass.loop.time()
         if now < self.import_settle_until:
             return
+        source = self.hass.states.get("sensor.import_power")
+        actual = numeric(self.hass, "sensor.import_power")
+        target = self.params["import_target"]
+        band = self.params["import_dead_band"]
+        # No compensation is needed below the threshold if we own no limit.
+        # Do not require battery telemetry or fresh repeated zero readings to idle.
+        if (source is not None and source.attributes.get("unit_of_measurement") == "W"
+                and actual is not None and 0 <= actual <= target + band
+                and self.import_baseline is None):
+            self.import_step = 0.0
+            self.import_direction = 0
+            self.import_since = None
+            self.import_status = "Import within limits"
+            self.notify()
+            return
         values = self._import_values()
         soc = numeric(self.hass, self.setting("soc_entity"))
         reserve = numeric(self.hass, self.setting("reserve_soc_entity"))
         if values is None or soc is None or reserve is None or not 0 <= reserve < soc <= 100:
+            limit = self.hass.states.get("number.battery_max_discharge_power")
+            if source is None or actual is None or actual < 0:
+                reason = "Import sensor unavailable"
+            elif source.attributes.get("unit_of_measurement") != "W":
+                reason = "Import sensor unit invalid"
+            elif values is None:
+                reason = "Import discharge number invalid"
+            elif soc is None:
+                reason = "Import SOC unavailable"
+            elif reserve is None:
+                reason = "Import reserve unavailable"
+            else:
+                reason = "Import SOC reserve reached or invalid"
             restored = await self._release_import()
-            self.import_status = "Import inputs unavailable" if restored else "Import restore pending"
+            self.import_status = reason if restored else "Import restore pending"
             self.notify()
             return
         source, actual, current, low, high, step = values
@@ -212,7 +240,7 @@ class EnergyManager:
         stamp = getattr(source, "last_reported", None) or getattr(source, "last_updated", None)
         if stamp is None or (datetime.now(stamp.tzinfo)-stamp).total_seconds() > 15:
             restored = await self._release_import()
-            self.import_status = "Import inputs unavailable" if restored else "Import restore pending"
+            self.import_status = "Import reading stale" if restored else "Import restore pending"
             self.notify()
             return
         if self.import_baseline is not None and current != self.import_last_command:
@@ -311,6 +339,7 @@ class EnergyManager:
             self.notify()
             return False
         self.import_settle_until = self.hass.loop.time() + 2
+        self.import_last_sample = None
         self._tariff_applied_mode = desired
         self._tariff_retry_at = 0.0
         self._resume_scene_pending = False
@@ -649,6 +678,8 @@ class EnergyManager:
 
         if self.tariff_enabled:
             if not await self.apply_tariff(now):
+                self.import_status = "Import waiting for tariff scene"
+                self.notify()
                 return
         await self._tick_import()
         if not self.enabled:

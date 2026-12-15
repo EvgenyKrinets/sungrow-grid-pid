@@ -235,3 +235,5 @@ See the [changelog](CHANGELOG.md) and [releases](https://github.com/EvgenyKrinet
 ---
 
 <div align="center"><strong>Sungrow Energy Manager</strong><br/>Own your export strategy. Give your battery room to work.</div>
+
+Import Control v4.1.1: idle import below the upper threshold does not require battery telemetry when no compensation is owned. Above threshold, individual input diagnostics identify missing SOC, reserve, stale reports or invalid units/range. Tariff scene transitions take priority; compensation is recalculated after the transition.

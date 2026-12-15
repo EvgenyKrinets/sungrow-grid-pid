@@ -1,7 +1,7 @@
 name: Build brand and release
 # Generates HA 2026.3+ local branding and publishes semantic release.
 # Release target: dynamic manifest.json version; v4.0.9 refreshed Night Tariff documentation and marketing images
-# v4.1.0: bidirectional import control and localized dashboard
+# v4.1.1: import idle diagnostics and tariff coordination
 # Publish version from manifest.json; never retag old releases
 
 on:

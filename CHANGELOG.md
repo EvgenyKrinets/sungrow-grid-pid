@@ -2,6 +2,11 @@
 
 The latest stable release is documented in [GitHub Releases](https://github.com/EvgenyKrinets/sungrow-grid-pid/releases). This project retains the historical domain `sungrow_grid_pid` for upgrade compatibility.
 
+## v4.1.1 — Import diagnostics and tariff coordination
+- Zero/low import with no active compensation is normal idle operation, even without battery telemetry.
+- Detailed input, SOC, reserve and stale-reading diagnostics in RU/EN/HE; safety checks remain mandatory before discharge adjustment.
+- Report pending tariff scene transitions and reset import sample tracking on successful transition.
+
 ## v4.1.0 — Bidirectional Import Control
 - Independent import switch; default 15000 W target, 500 W tolerance, 2 s delay.
 - Signed incremental discharge limit changes, bounded by original limit and entity range.
