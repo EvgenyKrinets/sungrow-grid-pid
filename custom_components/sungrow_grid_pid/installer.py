@@ -207,26 +207,41 @@ async def install_dashboard(hass, charge_entity="number.battery_max_charge_power
     """
     from homeassistant.components import frontend
     from homeassistant.components.lovelace import dashboard
-    from homeassistant.components.lovelace.const import LOVELACE_DATA
 
-    data = hass.data.get(LOVELACE_DATA)
-    if data is None:
+    from .lovelace_compat import lovelace_field, panel_exists
+
+    pages = lovelace_field(hass, "dashboards")
+    if pages is None:
         return
 
-    dashboards = dashboard.DashboardsCollection(hass)
-    await dashboards.async_load()
-    item = next((x for x in dashboards.async_items()
-                 if x.get("url_path") == "sungrow-grid-pid"), None)
+    path = "sungrow-grid-pid"
+    page = pages.get(path)
+    if page is not None and not isinstance(page, dashboard.LovelaceStorage):
+        # Never write to a YAML dashboard with the same URL.
+        return
 
-    if item is None:
-        item = await dashboards.async_create_item({
-            "url_path": "sungrow-grid-pid",
-            "title": "Sungrow Energy Manager",
-            "icon": "mdi:solar-power",
-            "show_in_sidebar": True,
-            "require_admin": False,
-        })
-        page = dashboard.LovelaceStorage(hass, item)
+    created = False
+    if page is None:
+        if panel_exists(hass, path):
+            return
+        dashboards = lovelace_field(hass, "dashboards_collection")
+        if dashboards is None:
+            dashboards = dashboard.DashboardsCollection(hass)
+            await dashboards.async_load()
+        item = next((x for x in dashboards.async_items() if x.get("url_path") == path), None)
+        if item is None:
+            item = await dashboards.async_create_item({
+                "url_path": path,
+                "title": "Sungrow Energy Manager",
+                "icon": "mdi:solar-power",
+                "show_in_sidebar": True,
+                "require_admin": False,
+            })
+            created = True
+        # The active collection may already have registered the storage page.
+        page = pages.get(path) or dashboard.LovelaceStorage(hass, item)
+
+    if created:
         config = {
             "title": "Sungrow Grid PID",
             "views": [{
@@ -236,9 +251,6 @@ async def install_dashboard(hass, charge_entity="number.battery_max_charge_power
             }],
         }
     else:
-        page = data.dashboards.get("sungrow-grid-pid")
-        if page is None:
-            page = dashboard.LovelaceStorage(hass, item)
         try:
             config = dict(await page.async_load(False))
         except Exception:
@@ -258,11 +270,11 @@ async def install_dashboard(hass, charge_entity="number.battery_max_charge_power
         await page.async_save(updated_config)
         _LOGGER.info("Configured PID dashboard to hide Logbook for %s when Custom More Info is installed", charge_entity)
 
-    data.dashboards["sungrow-grid-pid"] = page
-    if not frontend.async_panel_exists(hass, "sungrow-grid-pid"):
+    pages[path] = page
+    if not panel_exists(hass, path):
         frontend.async_register_built_in_panel(
-            hass, "lovelace", frontend_url_path="sungrow-grid-pid",
-            require_admin=False, show_in_sidebar=True,
+            hass, "lovelace", frontend_url_path=path,
+            require_admin=False,
             sidebar_title="Sungrow Energy Manager", sidebar_icon="mdi:solar-power",
             config={"mode": "storage"},
         )

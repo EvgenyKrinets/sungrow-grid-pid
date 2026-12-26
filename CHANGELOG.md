@@ -2,6 +2,20 @@
 
 The latest stable release is documented in [GitHub Releases](https://github.com/EvgenyKrinets/sungrow-grid-pid/releases). This project retains the historical domain `sungrow_grid_pid` for upgrade compatibility.
 
+## v4.2.1 — Lovelace
+
+### Русский
+
+В 4.2.1 исправлена загрузка на Home Assistant 2025.1 и регистрация панели в разных версиях Lovelace. Повторная настройка сохраняет существующие представления. Удалять панель и создавать интеграцию заново не нужно.
+
+### English
+
+Version 4.2.1 fixes startup on Home Assistant 2025.1 and dashboard registration across Lovelace versions. Reconfiguration preserves existing views. Keep your dashboard and integration entry.
+
+### עברית
+
+גרסה 4.2.1 מתקנת את הטעינה ב־Home Assistant 2025.1 ואת רישום לוח הבקרה בגרסאות שונות של Lovelace. הגדרה חוזרת שומרת על התצוגות הקיימות. אין צורך למחוק את לוח הבקרה או את הרשומה.
+
 ## v4.2.0 — Tariff diagnostics
 
 ### Русский

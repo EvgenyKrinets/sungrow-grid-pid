@@ -76,3 +76,5 @@ The interval includes the first minute and excludes the end. Equal times or no s
 On the status sensor, check `start`, `end`, `iso_weekdays` (Monday 1 through Sunday 7), `time_zone` and `control_enabled`. In Solar's price settings, select the effective date, **Copy current SEM hours and days once** and **Save schedule only**. A single loaded manager with matching zone and zero seconds is required. Future edits do not rewrite saved billing rules.
 
 [עברית](night-tariff.he.md)
+
+Version 4.2.1 fixes startup on Home Assistant 2025.1 and dashboard registration across Lovelace versions. Reconfiguration preserves existing views. Keep your dashboard and integration entry.

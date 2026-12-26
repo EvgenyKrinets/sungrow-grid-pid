@@ -5,11 +5,11 @@ from pathlib import Path
 
 from homeassistant.components.frontend import add_extra_js_url
 from homeassistant.components.http import StaticPathConfig
-from homeassistant.components.lovelace import LOVELACE_DATA
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.event import async_call_later
 
 from .const import VERSION
+from .lovelace_compat import lovelace_field
 
 _LOGGER = logging.getLogger(__name__)
 CARD_PATH = Path(__file__).parent / "frontend" / "sungrow-grid-pid-card.js"
@@ -22,10 +22,7 @@ MORE_INFO_URL = f"{MORE_INFO_STATIC_URL}?v={VERSION}"
 
 async def _try_register_resource(hass: HomeAssistant) -> bool:
     """Register our card and vendored more-info JS, respecting a HACS copy."""
-    lovelace = hass.data.get(LOVELACE_DATA)
-    if lovelace is None:
-        return False
-    resources = lovelace.resources
+    resources = lovelace_field(hass, "resources")
     if not getattr(resources, "loaded", True):
         return False
     if not hasattr(resources, "async_create_item"):
