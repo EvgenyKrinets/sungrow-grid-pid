@@ -22,10 +22,19 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
+      - name: Verify unchanged project and bundled license notices
+        run: |
+          sha256sum --check <<'SHA'
+          7a912668d064b3bb1a1e5240bd0e1c94d456ff5711144a40b2d07a286a0d7041  LICENSE
+          3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986  custom_components/sungrow_grid_pid/frontend/vendor/LICENSE
+          360a9ed0d8c58185c00b03e90146e6a8e2901783685807190214a9aeed50500d  custom_components/sungrow_grid_pid/frontend/vendor/NOTICE
+          SHA
+          echo "::warning::Custom repository only. GitHub SPDX is NOASSERTION. Review LICENSE before default catalog submission."
       - uses: hacs/action@main
         with:
           category: integration
-          ignore: description topics
+          # Default catalog metadata. Do not change the existing license in a tariff release.
+          ignore: description topics license
   brand-release:
     needs: hacs
     runs-on: ubuntu-latest
