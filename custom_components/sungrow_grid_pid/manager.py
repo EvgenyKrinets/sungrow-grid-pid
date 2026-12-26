@@ -9,7 +9,7 @@ from datetime import datetime, time, timedelta
 from homeassistant.core import callback
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
-from .tariff import is_discount_time
+from .tariff import is_discount_time, schedule_snapshot
 from .import_control import next_limit
 
 _LOGGER = logging.getLogger(__name__)
@@ -304,6 +304,10 @@ class EnergyManager:
         self.import_settle_until = now + max(2,delay)
         self.notify()
 
+    def tariff_snapshot(self):
+        """Expose the configured schedule independently of scene status."""
+        return schedule_snapshot(self)
+
     def _tariff_now(self):
         from zoneinfo import ZoneInfo
         return datetime.now(ZoneInfo(self.hass.config.time_zone))
@@ -407,7 +411,7 @@ class EnergyManager:
     def tariff_schedule_changed(self):
         self._tariff_applied_mode = None
         self._tariff_retry_at = 0.0
-        self.tariff_status = "Schedule changed: applying selected mode"
+        self.tariff_status = "Schedule changed: applying selected mode" if self.tariff_enabled else "Off"
         self.notify()
 
     async def _activate_self_consumption(self):

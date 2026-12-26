@@ -118,6 +118,10 @@ class NightTariffStatusSensor(SensorEntity):
     def native_value(self):
         return self.manager.tariff_status
 
+    @property
+    def extra_state_attributes(self):
+        return self.manager.tariff_snapshot()
+
     async def async_added_to_hass(self):
         await super().async_added_to_hass()
         self.manager.add_listener(self._notify)

@@ -20,7 +20,7 @@ It is intended for an electricity tariff with cheaper electricity from **23:00 u
 | Friday | 23:00 → Saturday 07:00 | Not discounted |
 | Saturday | 23:00 → Sunday 07:00 | Not discounted |
 
-The schedule follows the **local time zone configured in Home Assistant**. Its starting/ending times are editable; its allowed starting days are currently fixed.
+The schedule follows the **local time zone configured in Home Assistant**. Start and end times and all seven starting weekdays are editable.
 
 ## Setup
 
@@ -67,3 +67,12 @@ The SEM scheduler only calls the selected scene. If it still allows the battery 
 ---
 
 ⚠️ **Safety:** SEM is a community Home Assistant integration, not an approved inverter/grid protection. Inverter export limits, BMS safeguards and the reserve SOC must remain configured independently.
+
+
+## SEM 4.2.0 · Solar Yield Forecast 1.16.0
+
+The interval includes the first minute and excludes the end. Equal times or no selected days disable all windows. Both occurrences of a repeated local minute are evaluated. A skipped minute never occurs. Changes in SEM apply on the next controller tick. A prior-night override in Solar affects reporting only.
+
+On the status sensor, check `start`, `end`, `iso_weekdays` (Monday 1 through Sunday 7), `time_zone` and `control_enabled`. In Solar's price settings, select the effective date, **Copy current SEM hours and days once** and **Save schedule only**. A single loaded manager with matching zone and zero seconds is required. Future edits do not rewrite saved billing rules.
+
+[עברית](night-tariff.he.md)

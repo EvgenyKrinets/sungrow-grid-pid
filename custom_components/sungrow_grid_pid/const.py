@@ -1,5 +1,5 @@
 DOMAIN = "sungrow_grid_pid"
-VERSION = "4.1.2"
+VERSION = "4.2.0"
 
 DEFAULT_EXPORT_ENTITY = "sensor.export_power"
 DEFAULT_CHARGE_ENTITY = "number.battery_max_charge_power"

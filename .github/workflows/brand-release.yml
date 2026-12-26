@@ -9,13 +9,25 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/brand-release.yml"
+      - "custom_components/sungrow_grid_pid/manifest.json"
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
+  hacs:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hacs/action@main
+        with:
+          category: integration
+          ignore: description topics
   brand-release:
+    needs: hacs
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -76,7 +88,7 @@ jobs:
           required=[
             "assets/sungrow-energy-manager-night-tariff.png",
             "docs/how-it-works.svg", "docs/night-tariff.md",
-            "docs/night-tariff.ru.md", "CHANGELOG.md"
+            "docs/night-tariff.ru.md", "docs/night-tariff.he.md", "CHANGELOG.md"
           ]
           assert all((root/p).exists() for p in required)
           assert all(p in readme for p in required)
@@ -109,19 +121,13 @@ jobs:
           VERSION=$(python -c 'import json; print(json.load(open("custom_components/sungrow_grid_pid/manifest.json"))["version"])')
           TAG="v${VERSION}"
           git fetch origin main --tags
-          if ! git rev-parse "${TAG}" >/dev/null 2>&1; then
-            git tag "${TAG}" origin/main
+          test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+          if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
+            test "$(git rev-list -n 1 "${TAG}")" = "$(git rev-parse HEAD)"
+          else
+            git tag "${TAG}" HEAD
             git push origin "${TAG}"
           fi
-          RELEASE_TITLE="Sungrow Energy Manager ${TAG}"
-          RELEASE_NOTES="Sungrow Energy Manager ${TAG}: bidirectional import control, native entities, RU/EN/HE dashboard and documentation. See CHANGELOG.md."
           if ! gh release view "${TAG}" >/dev/null 2>&1; then
-            gh release create "${TAG}" --title "${RELEASE_TITLE}" --notes "${RELEASE_NOTES}"
-          else
-            # Correct older release metadata without changing its tag or integration version.
-            CURRENT_TITLE=$(gh release view "${TAG}" --json name -q .name)
-            CURRENT_NOTES=$(gh release view "${TAG}" --json body -q .body)
-            if [[ "${CURRENT_TITLE}" == *"(beta)"* ]] || [[ "${CURRENT_NOTES}" == "First SEM beta:"* ]]; then
-              gh release edit "${TAG}" --title "${RELEASE_TITLE}" --notes "${RELEASE_NOTES}"
-            fi
+            gh release create "${TAG}" --verify-tag --title "Sungrow Energy Manager ${TAG}" --notes-file RELEASE_NOTES.md
           fi
