@@ -1,25 +1,25 @@
-## Sungrow Energy Manager 4.2.1
+## Sungrow Energy Manager 4.3.0
 
 ### Русский
 
-В 4.2.1 исправлена загрузка на Home Assistant 2025.1 и регистрация панели в разных версиях Lovelace. Повторная настройка сохраняет существующие представления. Удалять панель и создавать интеграцию заново не нужно.
+В разделах «Контроль экспорта», «Контроль импорта», «Утренняя разрядка» и «Ночной тариф» появились одинаковые тумблеры. Зелёный **ON** означает, что функция включена в Home Assistant, серый **OFF** — выключена. Вместо кнопки «СТАРТ/СТОП» в шапке карточки используйте тумблер рядом с заголовком «Контроль экспорта».
 
-В атрибутах `sensor.sem_night_tariff_status` теперь видны начало и конец скидки, дни начала по ISO (1 — понедельник, 7 — воскресенье), часовой пояс Home Assistant и признак включения управления. Solar Yield Forecast 1.16.0 может сверить и однократно скопировать расписание. Переключатель управления не меняет условия поставщика. При выключенном управлении правка расписания оставляет статус «Выкл.».
+Если состояние неизвестно или недоступно, тумблер блокируется и показывает прочерк (**—**). Строка состояния поясняет, что происходит сейчас. Например, **ON** у утренней разрядки означает, что расписание включено. Сама разрядка начнётся в заданное время, если выполнены условия запуска.
 
-Сохраните существующую запись. После обновления через HACS перезапустите Home Assistant, обновите страницу и проверьте восстановленные дни и время. Сцены, приоритет утренней разрядки и лимиты не меняются.
+Алгоритмы управления, расписания и лимиты не изменились. После обновления через HACS перезапустите Home Assistant и обновите страницу панели.
 
 ### English
 
-Version 4.2.1 fixes startup on Home Assistant 2025.1 and dashboard registration across Lovelace versions. Reconfiguration preserves existing views. Keep your dashboard and integration entry.
+Grid Target, Import Control, Battery Morning Discharge and Night Tariff Mode now each have an ON/OFF toggle. Green **ON** means Home Assistant reports the mode as enabled. Gray **OFF** means it is disabled. The toggle beside **Grid Target** replaces the **START/STOP** button in the card header.
 
-The attributes of `sensor.sem_night_tariff_status` now expose start and end times, ISO start weekdays (Monday 1 to Sunday 7), the Home Assistant time zone and whether control is enabled. Solar Yield Forecast 1.16.0 can compare or copy this schedule once. Editing the schedule while control is disabled leaves the status off. The switch does not change utility billing.
+If the state is unknown or unavailable, the toggle is disabled and shows a dash (**—**). Check each section’s status line for current activity. For example, Morning Discharge can show **ON** while waiting for its scheduled start.
 
-Keep your existing entry. After updating via HACS, restart Home Assistant, refresh the page and check the restored times and weekdays. Scene selection, morning discharge priority and limits are unchanged.
+Control logic, schedules and limits are unchanged. After updating through HACS, restart Home Assistant and refresh the dashboard.
 
 ### עברית
 
-גרסה 4.2.1 מתקנת את הטעינה ב־Home Assistant 2025.1 ואת רישום לוח הבקרה בגרסאות שונות של Lovelace. הגדרה חוזרת שומרת על התצוגות הקיימות. אין צורך למחוק את לוח הבקרה או את הרשומה.
+לכל אחד מארבעת המצבים יש כעת מתג באותו עיצוב — יעד ייצוא לרשת, בקרת יבוא, פריקת סוללה בבוקר ותעריף לילה. **ON** בירוק מציין שהמצב מופעל ב־Home Assistant ו־**OFF** באפור מציין שהוא כבוי. המתג לצד הכותרת ״יעד ייצוא לרשת״ מחליף את כפתור ״הפעל/עצור״ שבראש הכרטיס.
 
-במאפייני `sensor.sem_night_tariff_status` מוצגים זמני ההתחלה והסיום, ימי ההתחלה לפי ISO (שני 1 עד ראשון 7), אזור הזמן של Home Assistant ומצב הבקרה. Solar Yield Forecast 1.16.0 יכול להשוות או להעתיק את לוח הזמנים פעם אחת. עריכה כשהבקרה כבויה משאירה את המצב כבוי. המתג אינו משנה את תעריף הספק.
+אם מצב המתג אינו ידוע או אינו זמין, המתג נעול ומציג קו (**—**). שורת המצב מציגה את הפעילות הנוכחית. למשל, המתג של פריקת הבוקר יכול להציג **ON** גם בזמן ההמתנה לשעת ההתחלה.
 
-שמרו על הרשומה הקיימת. לאחר עדכון דרך HACS הפעילו מחדש את Home Assistant, רעננו את הדף ובדקו את השעות והימים ששוחזרו. בחירת הסצנות, העדיפות לפריקת הבוקר והמגבלות נשארות ללא שינוי.
+כללי הבקרה, לוחות הזמנים והמגבלות נשארו ללא שינוי. לאחר העדכון דרך HACS, הפעילו מחדש את Home Assistant ורעננו את לוח הבקרה.

@@ -30,6 +30,8 @@ The schedule follows the **local time zone configured in Home Assistant**. Start
 4. Check `sensor.sem_night_tariff_status`, the configured scene state, Sungrow **EMS mode**, and actual battery power. Verify the result with power flowing to the home while solar PV is low.
 5. Set the switch to **OFF** to disable this schedule. The switch position survives HA restarts, so after first configuration you should not have to re-enable it daily.
 
+Green **ON** means the scheduler is enabled, even outside discount hours. Gray **OFF** disables automatic tariff switching. The weekday buttons select the nights when a discount starts. Your electricity supplier determines the actual rate.
+
 ### The scene must actually stop discharging
 
 **Critical:** A scene with the label *no battery discharge* may not actually prevent discharge. In a supplied Sungrow example, its visible settings included **Battery max discharge power = 25,000 W**. That limit does **not** by itself forbid discharging.

@@ -2,6 +2,20 @@
 
 The latest stable release is documented in [GitHub Releases](https://github.com/EvgenyKrinets/sungrow-grid-pid/releases). This project retains the historical domain `sungrow_grid_pid` for upgrade compatibility.
 
+## v4.3.0 — ON/OFF
+
+### Русский
+
+Во всех четырёх разделах карточки тумблеры показывают состояние функции в Home Assistant. Зелёный **ON** означает «включено», серый **OFF** — «выключено». Тумблер контроля экспорта заменил «СТАРТ/СТОП». Логика управления не изменилась.
+
+### English
+
+All four mode toggles show the Home Assistant switch state. Green **ON** means enabled and gray **OFF** means disabled. The Grid Target toggle replaces **START/STOP**. Control logic is unchanged.
+
+### עברית
+
+המתגים של ארבעת המצבים מציגים את המצב ב־Home Assistant. **ON** בירוק פירושו מופעל ו־**OFF** באפור פירושו כבוי. מתג יעד הייצוא מחליף את כפתור ״הפעל/עצור״. כללי הבקרה נשארו ללא שינוי.
+
 ## v4.2.1 — Lovelace
 
 ### Русский

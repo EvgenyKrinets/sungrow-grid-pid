@@ -6,46 +6,46 @@
 
 **Smarter grid export. Smoother battery control. More useful solar energy.**
 
-A Home Assistant integration for **stable solar export**, **scheduled morning battery discharge**, and **night tariff optimization** on supported Sungrow hybrid inverter systems.
+A Home Assistant integration for **stable solar export**, **grid import control**, **scheduled morning battery discharge**, and **night tariff optimization** on supported Sungrow hybrid inverter systems.
 
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-Custom%20Integration-18bcf2?logo=homeassistant&logoColor=white)](https://www.home-assistant.io/)
 [![HACS](https://img.shields.io/badge/HACS-Custom%20Repository-47a7df)](https://hacs.xyz/)
 [![Release](https://img.shields.io/github/v/release/EvgenyKrinets/sungrow-grid-pid)](https://github.com/EvgenyKrinets/sungrow-grid-pid/releases)
 [![License](https://img.shields.io/github/license/EvgenyKrinets/sungrow-grid-pid)](LICENSE)
 
-[**Install**](#installation) · [**Three modes**](#three-modes-one-energy-strategy) · [**Night Tariff**](#night-tariff-mode) · [**Configuration**](#connect-your-sungrow-entities) · [**Changelog**](CHANGELOG.md)
+[**Install**](#installation) · [**Four modes**](#four-modes-one-energy-strategy) · [**Night Tariff**](#night-tariff-mode) · [**Configuration**](#connect-your-sungrow-entities) · [**Changelog**](CHANGELOG.md)
 
 </div>
 
 ---
 
-## Sungrow Energy Manager 4.2.1
+## Sungrow Energy Manager 4.3.0
 
 ### Русский
 
-В 4.2.1 исправлена загрузка на Home Assistant 2025.1 и регистрация панели в разных версиях Lovelace. Повторная настройка сохраняет существующие представления. Удалять панель и создавать интеграцию заново не нужно.
+В разделах «Контроль экспорта», «Контроль импорта», «Утренняя разрядка» и «Ночной тариф» появились одинаковые тумблеры. Зелёный **ON** означает, что функция включена в Home Assistant, серый **OFF** — выключена. Вместо кнопки «СТАРТ/СТОП» в шапке карточки используйте тумблер рядом с заголовком «Контроль экспорта».
 
-В атрибутах `sensor.sem_night_tariff_status` теперь видны начало и конец скидки, дни начала по ISO (1 — понедельник, 7 — воскресенье), часовой пояс Home Assistant и признак включения управления. Solar Yield Forecast 1.16.0 может сверить и однократно скопировать расписание. Переключатель управления не меняет условия поставщика. При выключенном управлении правка расписания оставляет статус «Выкл.».
+Если состояние неизвестно или недоступно, тумблер блокируется и показывает прочерк (**—**). Строка состояния поясняет, что происходит сейчас. Например, **ON** у утренней разрядки означает, что расписание включено. Сама разрядка начнётся в заданное время, если выполнены условия запуска.
 
-Сохраните существующую запись. После обновления через HACS перезапустите Home Assistant, обновите страницу и проверьте восстановленные дни и время. Сцены, приоритет утренней разрядки и лимиты не меняются.
+Алгоритмы управления, расписания и лимиты не изменились. После обновления через HACS перезапустите Home Assistant и обновите страницу панели.
 
 ### English
 
-Version 4.2.1 fixes startup on Home Assistant 2025.1 and dashboard registration across Lovelace versions. Reconfiguration preserves existing views. Keep your dashboard and integration entry.
+Grid Target, Import Control, Battery Morning Discharge and Night Tariff Mode now each have an ON/OFF toggle. Green **ON** means Home Assistant reports the mode as enabled. Gray **OFF** means it is disabled. The toggle beside **Grid Target** replaces the **START/STOP** button in the card header.
 
-The attributes of `sensor.sem_night_tariff_status` now expose start and end times, ISO start weekdays (Monday 1 to Sunday 7), the Home Assistant time zone and whether control is enabled. Solar Yield Forecast 1.16.0 can compare or copy this schedule once. Editing the schedule while control is disabled leaves the status off. The switch does not change utility billing.
+If the state is unknown or unavailable, the toggle is disabled and shows a dash (**—**). Check each section’s status line for current activity. For example, Morning Discharge can show **ON** while waiting for its scheduled start.
 
-Keep your existing entry. After updating via HACS, restart Home Assistant, refresh the page and check the restored times and weekdays. Scene selection, morning discharge priority and limits are unchanged.
+Control logic, schedules and limits are unchanged. After updating through HACS, restart Home Assistant and refresh the dashboard.
 
 ### עברית
 
-גרסה 4.2.1 מתקנת את הטעינה ב־Home Assistant 2025.1 ואת רישום לוח הבקרה בגרסאות שונות של Lovelace. הגדרה חוזרת שומרת על התצוגות הקיימות. אין צורך למחוק את לוח הבקרה או את הרשומה.
+לכל אחד מארבעת המצבים יש כעת מתג באותו עיצוב — יעד ייצוא לרשת, בקרת יבוא, פריקת סוללה בבוקר ותעריף לילה. **ON** בירוק מציין שהמצב מופעל ב־Home Assistant ו־**OFF** באפור מציין שהוא כבוי. המתג לצד הכותרת ״יעד ייצוא לרשת״ מחליף את כפתור ״הפעל/עצור״ שבראש הכרטיס.
 
-במאפייני `sensor.sem_night_tariff_status` מוצגים זמני ההתחלה והסיום, ימי ההתחלה לפי ISO (שני 1 עד ראשון 7), אזור הזמן של Home Assistant ומצב הבקרה. Solar Yield Forecast 1.16.0 יכול להשוות או להעתיק את לוח הזמנים פעם אחת. עריכה כשהבקרה כבויה משאירה את המצב כבוי. המתג אינו משנה את תעריף הספק.
+אם מצב המתג אינו ידוע או אינו זמין, המתג נעול ומציג קו (**—**). שורת המצב מציגה את הפעילות הנוכחית. למשל, המתג של פריקת הבוקר יכול להציג **ON** גם בזמן ההמתנה לשעת ההתחלה.
 
-שמרו על הרשומה הקיימת. לאחר עדכון דרך HACS הפעילו מחדש את Home Assistant, רעננו את הדף ובדקו את השעות והימים ששוחזרו. בחירת הסצנות, העדיפות לפריקת הבוקר והמגבלות נשארות ללא שינוי.
+כללי הבקרה, לוחות הזמנים והמגבלות נשארו ללא שינוי. לאחר העדכון דרך HACS, הפעילו מחדש את Home Assistant ורעננו את לוח הבקרה.
 
-[Русский](docs/night-tariff.ru.md) · [English](docs/night-tariff.md) · [עברית](docs/night-tariff.he.md)
+**Night Tariff** · [Русский](docs/night-tariff.ru.md) · [English](docs/night-tariff.md) · [עברית](docs/night-tariff.he.md)
 
 ## Turn sunshine into smarter decisions
 
@@ -62,9 +62,9 @@ This is a **Home Assistant control integration**, not an official Sungrow produc
 | **Import Control** | Reduce grid import peaks | Adjust maximum battery discharge power in both directions |
 | **Night Tariff** | Prefer grid electricity during discounted night hours and preserve battery for daytime | Switches between two **Self-Consumption** scenes according to time and weekday |
 
-**Night Tariff runs independently of Grid Target.** Morning Forced Discharge takes priority over the tariff scene while it is active. All three modes have native Home Assistant controls and diagnostic status.
+**Night Tariff runs independently of Grid Target.** Morning Forced Discharge takes priority over the tariff scene while it is active. All four modes have native Home Assistant controls and diagnostic status.
 
-![Three coordinated modes — SEM operation](docs/how-it-works.svg)
+![How Grid Target, Morning Discharge and Night Tariff work together](docs/how-it-works.svg)
 
 ## Features
 
@@ -147,9 +147,9 @@ The mode has its own ON/OFF switch, remembers its state after a restart, and doe
 
 **Check the scene before trusting it:** a scene named *no battery discharge* is not proof that it stops discharge. Its inverter settings must actually block discharging. In particular, a **Battery max discharge power = 25,000 W** value does not mean zero discharge.
 
-[**Night Tariff setup guide →**](docs/night-tariff.md) · [**Инструкция на русском →**](docs/night-tariff.ru.md)
+[**Night Tariff setup guide →**](docs/night-tariff.md) · [**Инструкция на русском →**](docs/night-tariff.ru.md) · [**עברית**](docs/night-tariff.he.md)
 
-## Import Control (v4.1.0)
+## Import Control
 
 An independent, opt-in grid-import controller uses `sensor.import_power` and `number.battery_max_discharge_power` (both in W). Default target 15,000 W, dead band 500 W, delay 2 s. After a sustained deviation it adds the signed error (actual import minus target) to the current discharge limit, bounded by the entity's range and step. When import falls below target minus dead band, it reduces its own added compensation, never below the original limit. Disabling restores the original limit if still owned by SEM. External changes are respected. Morning forced discharge has priority; tariff scene changes release compensation before activation. During a discount, temporary assistance can override the scene's discharge limit if the inverter allows it.
 
@@ -174,7 +174,7 @@ The controller requires fresh import readings (15-second freshness limit), valid
 2. Add `https://github.com/EvgenyKrinets/sungrow-grid-pid` as an **Integration** repository.
 3. Install **Sungrow Energy Manager** and **restart Home Assistant**.
 4. Open **Settings → Devices & Services → Add Integration**, search **Sungrow Energy Manager** and select the live Sungrow entities.
-5. Open the **Sungrow Energy Manager** dashboard, review all settings, and press **START** to enable Grid Target.
+5. Open the **Sungrow Energy Manager** dashboard and review all settings. To enable export control, set the toggle beside **Grid Target** to **ON**.
 
 The integration keeps the historical domain `sungrow_grid_pid`, the GitHub repository path and existing dashboard URL to support upgrades from previous **Sungrow Grid PID** installations. **Do not install a second copy** over an existing installation.
 
@@ -205,7 +205,9 @@ The three basic entities have default entity IDs used by prior versions: `sensor
 
 | Entity ID | Purpose |
 |---|---|
-| `switch.sem_grid_target` | Run/stop Grid Target controller |
+| `switch.sem_grid_target` | Enable or disable Grid Target |
+| `switch.sem_import_control` | Enable or disable Import Control |
+| `sensor.sem_import_status` | Import Control status and diagnostics |
 | `number.sem_export_target` | Export Target SP (W) |
 | `number.sem_dead_band` | Export Dead Band (W) |
 | `number.sem_delay` | Export Delay Time (seconds) |
@@ -226,7 +228,9 @@ Entity IDs may differ if Home Assistant has created duplicates; always confirm i
 
 ## Dashboard experience
 
-The dashboard provides an at-a-glance view of **Grid Export**, **Battery Charge SP**, control state, all export settings, the morning schedule, the independent night-tariff switch and adjustable start/end times, plus persistent diagnostics. SP inputs display whole watts, seconds and percentage values, with explanatory text beside each control.
+Each of the four sections has its own toggle. **ON** and **OFF** stay in English across all languages. Section names and status messages follow the Home Assistant language (English, Russian or Hebrew). The weekday buttons select discount start days independently of the Night Tariff toggle.
+
+The dashboard shows grid export and import, battery charge and discharge limits, setpoints, schedules and diagnostics. Inputs display whole watts, seconds and percentage values, with explanatory text beside each control.
 
 The installed dashboard is reachable at `/sungrow-grid-pid` for compatibility with earlier releases. The original PID automation is disabled during the transition so it cannot compete for control with the new manager. Existing user-owned YAML and helper entities are preserved.
 
