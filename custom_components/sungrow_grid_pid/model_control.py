@@ -1,0 +1,365 @@
+"""Opt-in daily export target for SEM's existing controller.
+
+No forecast can request a service or change a saved parameter. The only
+persistent model state is the owner's preference and a charge-limit undo log.
+"""
+from __future__ import annotations
+
+from datetime import timedelta
+import logging
+import math
+
+from .const import DOMAIN
+
+_LOGGER = logging.getLogger(__name__)
+_ACK_SECONDS = 15
+
+
+def _finite(value):
+    return type(value) in (int, float) and math.isfinite(value)
+
+
+def _reading(state, unit, now=None, age=None):
+    if (state is None or state.attributes.get("restored")
+            or state.attributes.get("unit_of_measurement") != unit):
+        raise ValueError("Missing reading or incorrect unit")
+    if age is not None:
+        reported = getattr(state, "last_reported", None) or getattr(state, "last_updated", None)
+        if (reported is None or reported.tzinfo is None
+                or not 0 <= now.timestamp() - reported.timestamp() <= age):
+            raise ValueError("Stale reading")
+    value = float(state.state)
+    if not math.isfinite(value):
+        raise ValueError("Invalid reading")
+    return value
+
+
+def _validate_limit(state, value):
+    lo, hi, step = (float(state.attributes[k]) for k in ("min", "max", "step"))
+    if (not all(map(math.isfinite, (lo, hi, step))) or not 0 <= lo <= value <= hi
+            or step <= 0 or abs(math.remainder(value - lo, step)) > 1e-6):
+        raise ValueError("Invalid charging limit")
+
+
+class ModelControl:
+    """The manager serializes transitions, recovery and PID writes on _tick_lock."""
+
+    def _init_model(self, saved):
+        self.model_enabled = saved.get("model_enabled") is True
+        self.model_entity_id = None
+        self.model_target_w = self.model_gain = self.model_expires_at = None
+        self.model_status = self.model_reason = "waiting" if self.model_enabled else "off"
+        self._model_retry = self._model_ack = 0
+        self._model_cancel = 0
+        self._model_observed_charge = None
+        self._model_pause_until = 0
+        self._model_journal = None
+        record = saved.get("model_journal")
+        if (isinstance(record, dict) and record.get("entity_id") == self.setting("charge_entity")
+                and all(_finite(record.get(k)) and record[k] >= 0
+                        for k in ("baseline", "previous", "command"))):
+            self._model_journal = record
+            self.model_status = self.model_reason = "restoring"
+
+    def _model_state(self, reason, plan=None):
+        status = {
+            "off": "off", "manual": "off", "waiting": "waiting", "active": "active",
+            "restoring": "restoring", "write_failed": "error",
+        }.get(reason, "paused")
+        plan = plan or {}
+        target = plan.get("target_w")
+        if self.model_target_w != target:
+            self.direction, self.started = 0, None
+        if target is None or target == self.params["export_target"]:
+            self._model_observed_charge = None
+        self.model_status, self.model_reason = status, reason
+        self.model_target_w = target
+        self.model_gain = plan.get("gain")
+        self.model_expires_at = plan.get("expires_at")
+
+    def _model_source(self):
+        data = getattr(self.hass, "data", {})
+        stations = data.get(DOMAIN)
+        sources = data.get("solar_yield_forecast")
+        if not isinstance(stations, dict) or not isinstance(sources, dict):
+            return None
+        if len(stations) != 1 or stations.get(self.entry.entry_id) is not self or len(sources) != 1:
+            return None
+        key, source = next(iter(sources.items()))
+        if getattr(getattr(source, "entry", None), "entry_id", None) != key:
+            return None
+        return getattr(source, "daily_planner", None)
+
+    def _request_model(self):
+        """Let SYF refresh active data or discard its cache on OFF."""
+        planner = self._model_source()
+        request = getattr(planner, "request_sem_plan", None)
+        if callable(request):
+            try:
+                request()
+            except Exception:
+                _LOGGER.warning("Daily plan request failed", exc_info=True)
+
+    def _model_input(self):
+        if self.forced:
+            return "forced", None
+        if not self.enabled:
+            return "grid_off", None
+        if self.tariff_enabled and self._tariff_applied_mode != self._tariff_mode():
+            return "tariff", None
+        if self.hass.loop.time() < self._model_pause_until:
+            return "write_failed", None
+        if not self._ready or self._resume_scene_pending or self._model_cancel:
+            return "waiting", None
+        planner = self._model_source()
+        if not callable(getattr(planner, "sem_plan", None)):
+            return "no_source", None
+        try:
+            request = getattr(planner, "request_sem_plan", None)
+            if callable(request):
+                request()
+            plan = planner.sem_plan(self)
+            if plan is None:
+                reason = getattr(planner, "control_reason", None)
+                if reason == "pending":
+                    return "waiting", None
+                if reason in ("binding", "battery", "weather", "tariff", "target", "night"):
+                    return reason, None
+                return "no_plan", None
+            now = self._tariff_now()
+            source = next(iter(self.hass.data["solar_yield_forecast"]))
+            if not self._valid_model_plan(plan, now, source):
+                return "invalid_plan", None
+        except Exception:
+            if self.model_reason != "invalid_plan":
+                _LOGGER.warning("SEM rejected daily plan", exc_info=True)
+            return "invalid_plan", None
+        try:
+            soc = _reading(self.hass.states.get(self.setting("soc_entity")), "%", now, 600)
+            reserve = _reading(self.hass.states.get(self.setting("reserve_soc_entity")), "%")
+            self._check_model_power(now)
+            if not 0 <= reserve <= soc <= 100 or reserve != plan["reserve_pct"]:
+                return "telemetry", None
+        except (TypeError, ValueError, KeyError, AttributeError, OverflowError):
+            return "telemetry", None
+        return "active", plan
+
+    def _valid_model_plan(self, plan, now, source):
+        if not isinstance(plan, dict) or not isinstance(plan.get("day"), dict):
+            return False
+        if not all(_finite(plan.get(k)) for k in (
+                "issued_at", "expires_at", "reserve_pct", "soc_pct", "gain")):
+            return False
+        target, baseline = plan.get("target_w"), plan.get("baseline_w")
+        day = plan["day"]
+        midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        return (
+            type(plan.get("version")) is int and plan["version"] == 1
+            and plan.get("source") == source and plan.get("date") == now.date().isoformat()
+            and midnight.timestamp() <= plan["issued_at"] <= now.timestamp() < plan["expires_at"]
+            and plan["expires_at"] <= min(plan["issued_at"] + 1800, (midnight + timedelta(days=1)).timestamp())
+            and 0 <= plan["reserve_pct"] <= plan["soc_pct"] <= 100
+            and all(type(v) is int and 0 <= v <= 17000 and v % 100 == 0 for v in (target, baseline))
+            and baseline == self.params["export_target"]
+            and plan["gain"] >= 0 and (target == baseline or plan["gain"] > 0)
+            and day.get("target_w", target) == target and day.get("baseline_w", baseline) == baseline
+            and day.get("date", plan["date"]) == plan["date"]
+            and not any(day.get(k) for k in ("sell", "morning_kwh", "morning_slots", "grid_kwh"))
+        )
+
+    def _model_charge(self):
+        entity = self.setting("charge_entity")
+        if not entity.startswith("number.") or entity.startswith("number.sem_") or entity in (
+                self.setting("forced_power_entity"), self.setting("reserve_soc_entity"),
+                "number.battery_max_discharge_power"):
+            raise ValueError("Invalid charge entity")
+        state = self.hass.states.get(entity)
+        value = _reading(state, "W")
+        _validate_limit(state, value)
+        return value
+
+    def _check_model_power(self, now):
+        export = _reading(self.hass.states.get(self.setting("export_entity")), "W", now, 30)
+        if export < 0:
+            raise ValueError("Expected non-negative export")
+        return export, self._model_charge()
+
+    async def set_model(self, enabled, reason="off"):
+        """Record owner intent. OFF also fences a pending write before it is sent."""
+        if not enabled:
+            self._model_cancel += 1
+        try:
+            async with self._tick_lock:
+                if enabled == self.model_enabled and (enabled or not self._model_journal):
+                    return
+                if self.model_enabled and not enabled:
+                    now = self._tariff_now()
+                    if (now.hour, now.minute) == (self.start_time.hour, self.start_time.minute):
+                        self.last_attempt_minute = (now.date(), self.start_time.strftime("%H:%M"))
+                self.model_enabled = enabled
+                if not enabled:
+                    self._model_state("restoring" if self._model_journal else reason)
+                try:
+                    await self.persist()
+                except Exception:
+                    # Never activate an undurable ON or retain an old target on OFF.
+                    self.model_enabled = False
+                    self._model_state("write_failed")
+                    self.notify()
+                    raise
+                if enabled:
+                    if not self._model_journal:
+                        self._model_state("forced" if self.forced else "waiting" if self.enabled else "grid_off")
+                        if self.enabled and not self.forced:
+                            self._request_model()
+                else:
+                    self._request_model()
+                    await self._release_model(reason)
+                self.notify()
+        finally:
+            if not enabled:
+                self._model_cancel -= 1
+
+    async def _release_model(self, reason):
+        """Restore only the bound charge limit, with readback and delayed retries."""
+        if not self.model_enabled and reason != "manual":
+            reason = "off"
+        record = self._model_journal
+        if not record:
+            self._model_state(reason)
+            return True
+        failed = self.model_status == "error"
+        self._model_state("restoring")
+        now = self.hass.loop.time()
+        try:
+            entity = record["entity_id"]
+            if entity != self.setting("charge_entity"):
+                raise ValueError("Binding changed")
+            current = self._model_charge()
+            if current != record["command"] and current == record["previous"] and now < self._model_ack:
+                return False  # The last device write may still arrive.
+            if current != record["baseline"]:
+                if current == record["command"] or (self._model_ack and current == record["previous"]):
+                    self._model_ack = 0
+                    _validate_limit(self.hass.states.get(entity), record["baseline"])
+                    if now < self._model_retry:
+                        if failed:
+                            self._model_state("write_failed")
+                        return False
+                    self._model_retry = now + _ACK_SECONDS
+                    await self._write_charge(entity, record["baseline"])
+                    if self._model_charge() != record["baseline"]:
+                        return False
+                else:
+                    self.model_enabled, reason = False, "manual"
+        except Exception:
+            self._model_state("write_failed")
+            if now >= self._model_retry:
+                _LOGGER.warning("Cannot verify model limit recovery", exc_info=True)
+                self._model_retry = now + _ACK_SECONDS
+            return False
+        self._model_journal = None
+        self._model_retry = self._model_ack = 0
+        self._model_state(reason)
+        await self.persist()
+        return True
+
+    async def _manual_model_override(self):
+        """The charge limit now belongs to the owner. Never undo that change."""
+        self.model_enabled = False
+        self._model_journal = None
+        self._model_retry = self._model_ack = 0
+        self._model_state("manual")
+        self._request_model()
+        await self.persist()
+        self.notify()
+
+    async def _select_model(self):
+        """Return False while a device command is unresolved or telemetry unsafe."""
+        record = self._model_journal
+        if record and (not self.model_enabled or self.model_status != "active"):
+            await self._release_model("waiting")
+            self.notify()
+            return False
+        if not self.model_enabled:
+            return True
+        reason, plan = self._model_input()
+        if not plan or record and plan["target_w"] == plan["baseline_w"]:
+            await self._release_model(reason if not plan else "waiting")
+            self.notify()
+            if record or not self.enabled:
+                return False
+            try:
+                self._check_model_power(self._tariff_now())
+            except (TypeError, ValueError, KeyError, AttributeError, OverflowError):
+                self.direction, self.started = 0, None
+                return False
+            return True
+        current = self._model_charge()
+        if record:
+            if current != record["command"]:
+                if current == record["previous"] and self.hass.loop.time() < self._model_ack:
+                    return False
+                if current == record["previous"] and self._model_ack:
+                    self._model_state("write_failed")
+                else:
+                    await self._manual_model_override()
+                    return False
+                self.notify()
+                return False
+            self._model_ack = 0
+        elif self._model_observed_charge is not None and current != self._model_observed_charge:
+            # Owner intervention during the PID delay also takes priority.
+            await self._manual_model_override()
+            return False
+        self._model_observed_charge = current
+        self._model_state("active", plan)
+        return True
+
+    async def _write_charge(self, entity, value):
+        await self.hass.services.async_call(
+            "number", "set_value", {"entity_id": entity, "value": value}, blocking=True
+        )
+
+    async def _adjust_charge(self, entity, charge, desired, export):
+        """Single existing PID write path. Journal only temporary adjustments."""
+        target = self.model_target_w
+        if target is None or target == self.params["export_target"]:
+            await self._write_charge(entity, desired)
+            return True
+        before = self._model_journal
+        _validate_limit(self.hass.states.get(entity), desired)
+        self._model_journal = {
+            "entity_id": entity, "baseline": before["baseline"] if before else charge,
+            "previous": charge, "command": desired,
+        }
+        try:
+            try:
+                await self.persist()
+            except Exception:
+                self._model_journal = before
+                raise
+            # The store write yields. Check the proposal and readings again.
+            reason, plan = self._model_input()
+            if plan and self._model_charge() != charge:
+                await self._manual_model_override()
+                return False
+            if (not plan or plan["target_w"] != target or self._model_cancel
+                    or self.setting("charge_entity") != entity
+                    or self._check_model_power(self._tariff_now()) != (export, charge)):
+                self._model_journal = before
+                await self.persist()
+                await self._release_model(reason if not plan else "waiting")
+                return False
+            _validate_limit(self.hass.states.get(entity), desired)
+            try:
+                await self._write_charge(entity, desired)
+            finally:
+                self._model_ack = self.hass.loop.time() + _ACK_SECONDS
+            if self._model_charge() == desired:
+                self._model_ack = 0
+            return True
+        except Exception:
+            self._model_pause_until = self.hass.loop.time() + 30
+            self._model_state("write_failed")
+            raise

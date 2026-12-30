@@ -104,6 +104,66 @@ class TariffDaySwitch(SwitchEntity):
         self.async_write_ha_state()
 
 
+class ModelSwitch(SwitchEntity):
+    """Persist owner intent independently of the current daily proposal."""
+
+    _attr_name = "SEM Model Control"
+    _attr_unique_id = "sungrow_energy_manager_model_control"
+    _attr_should_poll = False
+    _attr_has_entity_name = False
+    _attr_icon = "mdi:solar-power-variant"
+
+    def __init__(self, manager):
+        self.manager = manager
+        self.entity_id = "switch.sem_model_control"
+        self._last = None
+
+    @property
+    def is_on(self):
+        return self.manager.model_enabled
+
+    @property
+    def extra_state_attributes(self):
+        return {
+            "sem_model_control": True,
+            "model_status": self.manager.model_status,
+            "target_w": self.manager.model_target_w,
+            "reason": self.manager.model_reason,
+            "expires_at": self.manager.model_expires_at,
+            "gain": self.manager.model_gain,
+        }
+
+    async def async_added_to_hass(self):
+        await super().async_added_to_hass()
+        self.manager.model_entity_id = self.entity_id
+        self.manager.add_listener(self._publish)
+
+    async def async_will_remove_from_hass(self):
+        self.manager.listeners.remove(self._publish)
+        self.manager.model_entity_id = None
+        await super().async_will_remove_from_hass()
+
+    def _publish(self):
+        current = (self.is_on, self.extra_state_attributes)
+        if current != self._last:
+            self._last = current
+            self.async_write_ha_state()
+
+    async def async_turn_on(self, **kwargs):
+        # Enabling device control requires an authenticated administrator.
+        uid = getattr(getattr(self, "_context", None), "user_id", None)
+        user = await self.hass.auth.async_get_user(uid) if uid else None
+        if user is None or not user.is_admin:
+            from homeassistant.exceptions import HomeAssistantError
+            raise HomeAssistantError("Only a Home Assistant administrator can enable model control")
+        await self.manager.set_model(True)
+        self._publish()
+
+    async def async_turn_off(self, **kwargs):
+        await self.manager.set_model(False)
+        self._publish()
+
+
 class ImportSwitch(SwitchEntity):
     _attr_name = "SEM Import Control"
     _attr_unique_id = "sungrow_energy_manager_import_control"
@@ -129,5 +189,5 @@ class ImportSwitch(SwitchEntity):
 
 async def async_setup_entry(hass, entry, async_add_entities):
     manager = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities([ImportSwitch(manager), ManagerSwitch(manager), ManagerSwitch(manager, True), ManagerSwitch(manager, tariff=True),
+    async_add_entities([ModelSwitch(manager), ImportSwitch(manager), ManagerSwitch(manager), ManagerSwitch(manager, True), ManagerSwitch(manager, tariff=True),
                         *(TariffDaySwitch(manager, day) for day in range(7))])

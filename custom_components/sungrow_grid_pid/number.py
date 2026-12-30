@@ -49,6 +49,9 @@ class Parameter(NumberEntity, RestoreEntity):
         # rejects the live command. The original input is retained on error.
         if self.key == "discharge_power" and self.manager.forced:
             await self.manager.update_forced_power(value)
+        if self.key == "export_target":
+            await self.manager.set_model(False, reason="manual")
+            self.manager.direction, self.manager.started = 0, None
         self._attr_native_value = value
         self.manager.params[self.key] = value
         self.async_write_ha_state()

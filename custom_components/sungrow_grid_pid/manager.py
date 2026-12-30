@@ -11,6 +11,7 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
 from .tariff import is_discount_time, schedule_snapshot
 from .import_control import next_limit
+from .model_control import ModelControl
 
 _LOGGER = logging.getLogger(__name__)
 OLD_AUTOMATION = "automation.simple_grid_battery_controller"
@@ -27,7 +28,7 @@ def numeric(hass, entity):
         return None
 
 
-class EnergyManager:
+class EnergyManager(ModelControl):
     """No direct battery control until user enables the manager switch."""
 
     def __init__(self, hass, entry):
@@ -79,12 +80,15 @@ class EnergyManager:
         self.morning_status = "Not run yet"
         self.listeners = []
         self._tick_lock = asyncio.Lock()
+        self._init_model({})
         self._store = Store(hass, 1, "sungrow_energy_manager_" + entry.entry_id)
 
     async def persist(self):
         """Persist intended switch states together with ongoing discharge state."""
         await self._store.async_save({
             "enabled": self.enabled,
+            "model_enabled": self.model_enabled,
+            "model_journal": self._model_journal,
             "morning_enabled": self.morning_enabled,
             "tariff_enabled": self.tariff_enabled,
             "import_enabled": self.import_enabled,
@@ -435,6 +439,10 @@ class EnergyManager:
         return True
 
     async def start(self):
+        async with self._tick_lock:
+            await self._start_grid()
+
+    async def _start_grid(self):
         await self._disable_legacy()
         if not self.forced:
             # Respect the active tariff scene rather than resetting it to max
@@ -454,11 +462,21 @@ class EnergyManager:
         self.notify()
 
     async def stop(self):
+        self._model_cancel += 1
+        try:
+            async with self._tick_lock:
+                await self._stop_grid()
+        finally:
+            self._model_cancel -= 1
+
+    async def _stop_grid(self):
         self.enabled = False
         self.direction, self.started = 0, None
         self._resume_scene_pending = False
         self.exit_requested = self.forced
         await self.persist()
+        if not self.forced:
+            await self._release_model("grid_off")
         if self.forced:
             await self.finish_forced()
         if not self.forced:
@@ -495,6 +513,11 @@ class EnergyManager:
             await self._resume_self_consumption()
         else:
             self.status = "Stopped"
+        if self.model_enabled or self._model_journal:
+            if self.forced:
+                self._model_state("forced")
+            else:
+                await self._release_model("waiting" if self.enabled else "grid_off")
         await self.persist()
         self._ready = True
         self.notify()
@@ -512,6 +535,10 @@ class EnergyManager:
             self._resume_retry_at = self.hass.loop.time() + 30
 
     async def begin_forced(self):
+        if self.model_enabled or self._model_journal:
+            self.morning_status = "blocked_by_model"
+            self.notify()
+            return
         if not await self._release_import():
             return
         soc = numeric(self.hass, self.setting("soc_entity"))
@@ -652,11 +679,14 @@ class EnergyManager:
             await self.finish_forced()
             return
         if self._resume_scene_pending and not self.forced and not self.tariff_enabled:
+            await self._release_model("waiting")
             await self._resume_self_consumption()
             self.notify()
             return
         now = self._tariff_now()
         if self.forced:
+            if self.model_enabled:
+                self._model_state("forced")
             soc = numeric(self.hass, self.setting("soc_entity"))
             reserved = numeric(self.hass, self.setting("reserve_soc_entity"))
             if self.exit_requested or not self.morning_enabled:
@@ -682,6 +712,13 @@ class EnergyManager:
         scheduled_now = now.hour == self.start_time.hour and now.minute == self.start_time.minute
         attempt_key = (now.date(), scheduled_minute)
         already_completed = self.last_run_date == now.date() and self.last_run_time == scheduled_minute
+        if (self.model_enabled or self._model_journal) and self.morning_enabled:
+            self.morning_status = "blocked_by_model"
+            if scheduled_now:
+                self.last_attempt_minute = attempt_key
+        elif self.morning_status == "blocked_by_model":
+            self.morning_status = "Not run yet"
+            self.notify()
         if self.enabled and self.morning_enabled and scheduled_now and not already_completed and self.last_attempt_minute != attempt_key:
             # Never consume the whole day's scheduled run on a failed attempt.
             # Attempt at most once during each scheduled minute, avoiding
@@ -694,11 +731,12 @@ class EnergyManager:
 
         if self.tariff_enabled:
             if not await self.apply_tariff(now):
+                await self._release_model("tariff")
                 self.import_status = "Import waiting for tariff scene"
                 self.notify()
                 return
         await self._tick_import()
-        if not self.enabled:
+        if not await self._select_model() or not self.enabled:
             return
 
         export = numeric(self.hass, self.setting("export_entity"))
@@ -709,7 +747,7 @@ class EnergyManager:
             self.direction, self.started = 0, None
             self.notify()
             return
-        target = self.params["export_target"]
+        target = self.model_target_w if self.model_target_w is not None else self.params["export_target"]
         band = self.params["dead_band"]
         direction = 1 if export > target + band else -1 if export < target - band else 0
         # Do not run or reset a pointless delay when charging is already at
@@ -748,20 +786,24 @@ class EnergyManager:
                 desired = max(lo, min(hi, lo + round((desired - lo) / step) * step))
                 if desired != charge:
                     try:
-                        await self.hass.services.async_call("number", "set_value", {"entity_id": charge_entity, "value": desired}, blocking=True)
+                        if not await self._adjust_charge(charge_entity, charge, desired, export):
+                            self.notify()
+                            return
                         self.status = f"Grid Target: charge set to {desired:.0f} W"
                     except Exception:
                         _LOGGER.exception("Charge power adjustment failed")
                         self.status = "ERROR: charge adjustment failed"
                 else:
                     self.status = "Grid Target: charge at limit"
-                self.started = now
+                if self.direction:
+                    self.started = now
         self.notify()
 
 
 async def setup_manager(hass, entry):
     manager = EnergyManager(hass, entry)
     prior = await manager._store.async_load() or {}
+    manager._init_model(prior)
     if prior.get("last_run"):
         try:
             from datetime import date
