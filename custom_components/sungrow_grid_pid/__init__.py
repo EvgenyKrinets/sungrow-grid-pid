@@ -73,6 +73,14 @@ async def _async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Preserve normal user-editable automation/helpers; release the snapshot sensor.
+    manager = hass.data.get(DOMAIN, {}).get(entry.entry_id)
+    if manager is not None:
+        async with manager._tick_lock:
+            if manager._model_journal and not await manager._release_model("waiting"):
+                manager.notify()
+                _LOGGER.error("SEM reload postponed until charge-limit recovery is confirmed")
+                return False
+            manager._ready = False
     success = await hass.config_entries.async_unload_platforms(entry, ["sensor", "number", "switch", "time"])
     if success:
         # ConfigEntry invokes callbacks registered with async_on_unload itself
@@ -80,5 +88,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         # callback-unload method here: it can break options reloads.
         hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)
     else:
+        if manager is not None:
+            manager._ready = True
         _LOGGER.error("SEM could not unload its entity platforms; options reload aborted")
     return success

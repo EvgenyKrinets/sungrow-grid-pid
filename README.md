@@ -19,31 +19,46 @@ A Home Assistant integration for **stable solar export**, **grid import control*
 
 ---
 
-## Sungrow Energy Manager 4.3.0
+## Sungrow Energy Manager 4.4.0
 
 ### Русский
 
-В разделах «Контроль экспорта», «Контроль импорта», «Утренняя разрядка» и «Ночной тариф» появились одинаковые тумблеры. Зелёный **ON** означает, что функция включена в Home Assistant, серый **OFF** — выключена. Вместо кнопки «СТАРТ/СТОП» в шапке карточки используйте тумблер рядом с заголовком «Контроль экспорта».
+**Управление по модели** по умолчанию выключено. При сером **OFF** SEM работает по вашим настройкам, как и раньше. Зелёный **ON** разрешает использовать дневной план из [Solar Yield Forecast 1.21.0](https://github.com/EvgenyKrinets/solar-yield-forecast). Строка под тумблером показывает действующую цель, ожидание или причину паузы.
 
-Если состояние неизвестно или недоступно, тумблер блокируется и показывает прочерк (**—**). Строка состояния поясняет, что происходит сейчас. Например, **ON** у утренней разрядки означает, что расписание включено. Сама разрядка начнётся в заданное время, если выполнены условия запуска.
+Модель сравнивает варианты экспорта по прогнозу солнечной выработки, потреблению дома, тарифам, заряду и резерву батареи. SEM временно меняет цель для своего регулятора лимита зарядки. Штатная цель сохраняется. Модель не запускает заряд от сети, принудительную разрядку или продажу из батареи. Импорт и ночной тариф работают по прежним настройкам.
 
-Алгоритмы управления, расписания и лимиты не изменились. После обновления через HACS перезапустите Home Assistant и обновите страницу панели.
+**При ON новые утренние разрядки заблокированы даже на паузе.** Уже начатая разрядка завершается по правилам SEM. Без действующего плана остаётся штатная цель. При OFF снова действует обычное расписание. Ручная смена цели выключает модель.
+
+1. Для автоматического режима обновите через HACS обе интеграции до SEM 4.4.0 и Solar Yield Forecast 1.21.0 в одном Home Assistant. Перезапустите Home Assistant и обновите страницу панели. Оставьте по одной записи каждой интеграции.
+2. Проверьте датчики заряда и резерва в обеих интеграциях, расписание тарифа и часовой пояс. Запомните штатную цель экспорта.
+3. Днём при работающем «Контроле экспорта» включите модель от имени администратора и подтвердите блокировку новых утренних разрядок. Сверьте статус и рабочую цель. Откройте «Как работает план», чтобы увидеть расчётную разницу в ₪ за период до трёх дней. Фактическая экономия может отличаться.
+4. Переключите модель в OFF. Дождитесь завершения восстановления, проверьте штатную цель и утреннее расписание.
 
 ### English
 
-Grid Target, Import Control, Battery Morning Discharge and Night Tariff Mode now each have an ON/OFF toggle. Green **ON** means Home Assistant reports the mode as enabled. Gray **OFF** means it is disabled. The toggle beside **Grid Target** replaces the **START/STOP** button in the card header.
+**Model Control** defaults to gray **OFF**, leaving SEM on your existing settings. Green **ON** allows a daily plan from [Solar Yield Forecast 1.21.0](https://github.com/EvgenyKrinets/solar-yield-forecast). The line below the switch shows the active target, waiting state or reason for a pause.
 
-If the state is unknown or unavailable, the toggle is disabled and shows a dash (**—**). Check each section’s status line for current activity. For example, Morning Discharge can show **ON** while waiting for its scheduled start.
+The model compares export choices using expected solar production, home use, tariffs, battery charge and reserve. SEM applies a temporary target through its existing charge limit controller. The saved target stays intact. The model requests no grid charging, forced discharge or battery sales. Import and Night Tariff keep their own settings.
 
-Control logic, schedules and limits are unchanged. After updating through HACS, restart Home Assistant and refresh the dashboard.
+**ON blocks new scheduled morning discharges even while paused.** A discharge already running follows the usual SEM stop rules. Without a valid plan the base target applies. OFF restores normal scheduling. Editing the base target turns Model Control off.
+
+1. For automatic control, update both integrations through HACS to SEM 4.4.0 and Solar Yield Forecast 1.21.0 on the same Home Assistant instance. Restart Home Assistant and refresh the dashboard. Use one entry per integration.
+2. Check that both integrations use the same charge and reserve sensors, tariff schedule and time zone. Note the base export target.
+3. During daylight with Grid Target running, enable Model Control as an administrator and confirm the suspension of new morning discharges. Check the status and working target. Open **How the plan works** for the estimated difference in ₪ over up to three days. Actual savings may differ.
+4. Turn Model Control OFF. Allow restoration to finish, then verify the base target and morning schedule.
 
 ### עברית
 
-לכל אחד מארבעת המצבים יש כעת מתג באותו עיצוב — יעד ייצוא לרשת, בקרת יבוא, פריקת סוללה בבוקר ותעריף לילה. **ON** בירוק מציין שהמצב מופעל ב־Home Assistant ו־**OFF** באפור מציין שהוא כבוי. המתג לצד הכותרת ״יעד ייצוא לרשת״ מחליף את כפתור ״הפעל/עצור״ שבראש הכרטיס.
+**בקרה לפי מודל** כבויה כברירת מחדל. במצב **OFF** אפור, SEM ממשיך לעבוד לפי ההגדרות הקיימות. מצב **ON** ירוק מאפשר שימוש בתוכנית יומית של [Solar Yield Forecast 1.21.0](https://github.com/EvgenyKrinets/solar-yield-forecast). השורה מתחת למתג מציגה את היעד הפעיל, המתנה או סיבת ההשהיה.
 
-אם מצב המתג אינו ידוע או אינו זמין, המתג נעול ומציג קו (**—**). שורת המצב מציגה את הפעילות הנוכחית. למשל, המתג של פריקת הבוקר יכול להציג **ON** גם בזמן ההמתנה לשעת ההתחלה.
+המודל משווה יעדי ייצוא לפי תחזית הייצור הסולארי, צריכת הבית, התעריפים, מצב הטעינה והרזרבה. SEM מיישם יעד זמני באמצעות בקר מגבלת הטעינה הקיים. היעד הרגיל נשמר. המודל אינו מפעיל טעינה מהרשת, פריקה מאולצת או מכירה מהסוללה. הגדרות היבוא ותעריף הלילה נשמרות.
 
-כללי הבקרה, לוחות הזמנים והמגבלות נשארו ללא שינוי. לאחר העדכון דרך HACS, הפעילו מחדש את Home Assistant ורעננו את לוח הבקרה.
+**מצב ON חוסם הפעלה חדשה של פריקת בוקר גם בהשהיה.** פריקה שכבר החלה תסתיים לפי הכללים הרגילים של SEM. ללא תוכנית תקפה חל היעד הרגיל. מצב OFF מחזיר את לוח הזמנים הרגיל. עריכת היעד הרגיל מכבה את הבקרה לפי המודל.
+
+1. לבקרה אוטומטית עדכנו דרך HACS את SEM לגרסה 4.4.0 ואת Solar Yield Forecast לגרסה 1.21.0 באותה מערכת Home Assistant. הפעילו מחדש את Home Assistant ורעננו את לוח הבקרה. דרושה רשומה אחת לכל אינטגרציה.
+2. ודאו שבשתי האינטגרציות נבחרו אותם חיישני טעינה ורזרבה, אותו לוח תעריפים ואותו אזור זמן. רשמו את יעד הייצוא הרגיל.
+3. בשעות האור, כאשר בקרת הייצוא פעילה, הפעילו את הבקרה לפי המודל כמנהלי מערכת ואשרו את חסימתן של פריקות בוקר חדשות. בדקו את המצב ואת היעד הפעיל. פתחו את ״איך התוכנית פועלת״ להצגת ההפרש המשוער בשקלים לתקופה של עד שלושה ימים. החיסכון בפועל עשוי להשתנות.
+4. העבירו את מתג המודל למצב OFF. המתינו לסיום השחזור ובדקו את היעד הרגיל ואת לוח הזמנים של פריקת הבוקר.
 
 **Night Tariff** · [Русский](docs/night-tariff.ru.md) · [English](docs/night-tariff.md) · [עברית](docs/night-tariff.he.md)
 
@@ -65,6 +80,30 @@ This is a **Home Assistant control integration**, not an official Sungrow produc
 **Night Tariff runs independently of Grid Target.** Morning Forced Discharge takes priority over the tariff scene while it is active. All four modes have native Home Assistant controls and diagnostic status.
 
 ![How Grid Target, Morning Discharge and Night Tariff work together](docs/how-it-works.svg)
+
+## Model Control and the base export target
+
+The optional switch `switch.sem_model_control` lets an administrator authorize a temporary target for Grid Target. Existing installations start with Model Control off. After enabling it, a restart remembers the switch position. SEM waits for a newly validated plan before applying a model target. The normal Grid Target, Import Control and Night Tariff switches keep their independent settings.
+
+**What changes?** Imagine a saved target of 10,000 W and a model target of 7,500 W. SEM can raise the maximum charging power sooner when solar production exceeds the lower target. A target of 0 W prioritizes charging from available surplus. It does not request an empty battery or guarantee zero export. The normal dead band, delay, step, battery and inverter limits still apply. The planner compares the saved target with 0%, 50%, 75% and 100% of the forecast integration’s export cap, within the supported range. If the estimated improvement does not exceed the daily switching threshold, the plan keeps the saved target.
+
+**What to check before enabling**
+
+- For a new installation add [Solar Yield Forecast](https://github.com/EvgenyKrinets/solar-yield-forecast) and [SEM](https://github.com/EvgenyKrinets/sungrow-grid-pid) as HACS custom integration repositories and configure both integrations under **Settings → Devices & Services**. Direct SEM operation works without the forecasting integration.
+- Use matching SOC and reserve entities in percent. The forecast optimizer may inherit those selections from SEM. Check the local tariff schedule and time zone in both. The base target must be a multiple of 100 W up to the lower of 17,000 W and the forecast export cap.
+- Confirm the live export reading and charge limit are in watts. A stale or incomplete forecast, missing telemetry, insufficient SOC, a tariff mismatch or little expected sunlight can pause the plan. When inputs are unsafe the controller may also suspend charge adjustments.
+- When testing, compare the saved target with the **active** target, then turn the model off. SEM checks whether it still controls the temporary charge limit before restoring it. If the limit was changed externally, SEM respects that change. Check the device if the status shows a restoration error. Disabling the model will not replay a missed morning run.
+
+**Diagnostics** in **Developer Tools → States** for `switch.sem_model_control`
+
+| Attribute | Meaning |
+|---|---|
+| `sem_model_control` | True identifies the model switch even if it was renamed. The card disables control if it cannot identify exactly one matching switch. |
+| `model_status` | `off`, `waiting`, `active`, `paused`, `restoring` or `error`. The switch reports permission to use a plan. Only `active` indicates use of a current plan. |
+| `target_w` | Current model target in W. It may match the saved `number.sem_export_target`. |
+| `reason` | Status or pause reason. The card translates it into English, Russian or Hebrew. |
+| `expires_at` | Unix timestamp in seconds when this plan needs renewal. |
+| `gain` | Estimated difference in ₪ from today's choice versus the saved target over a forecast horizon of up to three days. Zero when the plan retains the base target. |
 
 ## Features
 
@@ -122,7 +161,7 @@ Enable **Battery Morning Discharge** when you want the battery to reach a lower 
 | **Battery Forced Discharge Power** | 8,000 W | Requested forced-discharge power limit |
 | **Battery Reserved SoC for Backup** | e.g. 20% | Stop threshold read from your selected Sungrow entity |
 
-At the scheduled time SEM checks that Grid Target is enabled, the schedule is ON and actual battery SOC is above both **Empty SOC SP** and the selected **Battery Reserved SoC for Backup**. It sets the chosen forced discharge power number, activates the configured **Battery Forced Discharge** scene, then monitors SOC. When SOC reaches the backup reserve, it activates **Self-Consumption Mode (max battery discharge)** to exit the forced mode.
+At the scheduled time SEM checks that Model Control is OFF, Grid Target is enabled, the schedule is ON and actual battery SOC is above both **Empty SOC SP** and the selected **Battery Reserved SoC for Backup**. It sets the chosen forced discharge power number, activates the configured **Battery Forced Discharge** scene, then monitors SOC. When SOC reaches the backup reserve, it activates **Self-Consumption Mode (max battery discharge)** to exit the forced mode.
 
 While forced discharge is active, you can change **Battery Forced Discharge Power**; SEM sends the updated limit to Sungrow immediately instead of waiting for the next scheduled start. Home Assistant accepting a command does not guarantee that the inverter will deliver that exact power: load, inverter logic and BMS limits still apply.
 
@@ -191,8 +230,8 @@ During installation SEM offers Home Assistant entity selectors. For the familiar
 | Grid export sensor | **Export power** | Grid Target |
 | Maximum charge power | **Battery max charge power** | Grid Target |
 | Self-consumption scene | **Self-Consumption Mode (max battery discharge)** | Start and return |
-| SOC sensor | **Battery level** | Morning Discharge |
-| Backup reserve | **Battery Reserved SoC for Backup** | Morning Discharge |
+| SOC sensor | **Battery level** | Morning Discharge and Model Control |
+| Backup reserve | **Battery Reserved SoC for Backup** | Morning Discharge and Model Control |
 | Forced discharge scene | **Battery Forced Discharge** | Morning Discharge |
 | Forced power number | **Battery forced charge discharge power** | Morning Discharge |
 | Discount scene | **Self-Consumption Mode (no battery discharge)** | Night Tariff Mode |
@@ -206,6 +245,7 @@ The three basic entities have default entity IDs used by prior versions: `sensor
 | Entity ID | Purpose |
 |---|---|
 | `switch.sem_grid_target` | Enable or disable Grid Target |
+| `switch.sem_model_control` | Authorize daily export targets and suspend new morning runs |
 | `switch.sem_import_control` | Enable or disable Import Control |
 | `sensor.sem_import_status` | Import Control status and diagnostics |
 | `number.sem_export_target` | Export Target SP (W) |
@@ -228,7 +268,7 @@ Entity IDs may differ if Home Assistant has created duplicates; always confirm i
 
 ## Dashboard experience
 
-Each of the four sections has its own toggle. **ON** and **OFF** stay in English across all languages. Section names and status messages follow the Home Assistant language (English, Russian or Hebrew). The weekday buttons select discount start days independently of the Night Tariff toggle.
+The four sections each have their own toggle. Grid Target also contains the optional Model Control switch. **ON** and **OFF** stay in English across all languages. Section names and status messages follow the Home Assistant language (English, Russian or Hebrew). The weekday buttons select discount start days independently of the Night Tariff toggle.
 
 The dashboard shows grid export and import, battery charge and discharge limits, setpoints, schedules and diagnostics. Inputs display whole watts, seconds and percentage values, with explanatory text beside each control.
 
@@ -246,7 +286,7 @@ The installed dashboard is reachable at `/sungrow-grid-pid` for compatibility wi
 
 ## Troubleshooting
 
-**Morning Discharge did not start:** Check the main Grid Target switch is ON, Morning Discharge is ON, Start Time is the intended local minute, the four discharge entities are selected, and actual SOC is greater than both the Empty SOC SP and backup reserve. Read `sensor.sem_morning_discharge_status` for the reason.
+**Morning Discharge did not start:** Check that Model Control is OFF, Grid Target is ON, Morning Discharge is ON, Start Time is the intended local minute, the four discharge entities are selected, and actual SOC is greater than both the Empty SOC SP and backup reserve. Read `sensor.sem_morning_discharge_status` for the reason.
 
 **It says “reserve 25000%”:** The reserved SOC selector points to a power-control entity rather than the backup SOC percentage entity. Correct that selection.
 

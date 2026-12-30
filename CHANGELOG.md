@@ -2,6 +2,20 @@
 
 The latest stable release is documented in [GitHub Releases](https://github.com/EvgenyKrinets/sungrow-grid-pid/releases). This project retains the historical domain `sungrow_grid_pid` for upgrade compatibility.
 
+## v4.4.0 — Model Control
+
+### Русский
+
+Добавлено «Управление по модели» для Solar Yield Forecast 1.21.0. По умолчанию режим выключен. При ON SEM использует проверенную временную цель экспорта и блокирует новые утренние разрядки даже на паузе. Штатная цель и расписание сохранены. В карточке видны рабочая цель, причины паузы и расчётная выгода.
+
+### English
+
+Optional Model Control for Solar Yield Forecast 1.21.0 starts OFF. ON allows a validated temporary export target and blocks new scheduled morning discharges even during a pause. The base target and schedule are preserved. The card shows the working target, reasons for pauses and the estimated benefit.
+
+### עברית
+
+נוספה בקרה לפי מודל עבור Solar Yield Forecast 1.21.0. המצב כבוי כברירת מחדל. מצב ON מאפשר שימוש ביעד ייצוא זמני שנבדק וחוסם הפעלות חדשות של פריקת בוקר גם בהשהיה. היעד הרגיל ולוח הזמנים נשמרים. הכרטיס מציג את היעד הפעיל, סיבות להשהיה ותועלת משוערת.
+
 ## v4.3.0 — ON/OFF
 
 ### Русский

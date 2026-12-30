@@ -6,11 +6,11 @@ const path = require("node:path");
 const { chromium, webkit, devices } = require("playwright");
 
 const cardPath = path.join(__dirname, "../custom_components/sungrow_grid_pid/frontend/sungrow-grid-pid-card.js");
-const entities = ["grid_target", "import_control", "morning_discharge", "night_tariff"].map(id => "switch.sem_" + id);
+const entities = ["grid_target", "model_control", "import_control", "morning_discharge", "night_tariff"].map(id => "switch.sem_" + id);
 const labels = {
-  en: ["Grid Target", "Import Control", "Battery Morning Discharge", "Night Tariff Mode"],
-  ru: ["Контроль экспорта", "Контроль импорта", "Утренняя разрядка", "Ночной тариф"],
-  he: ["יעד ייצוא לרשת", "בקרת יבוא", "פריקת סוללה בבוקר", "תעריף לילה"],
+  en: ["Grid Target", "Model Control", "Import Control", "Battery Morning Discharge", "Night Tariff Mode"],
+  ru: ["Контроль экспорта", "Управление по модели", "Контроль импорта", "Утренняя разрядка", "Ночной тариф"],
+  he: ["יעד ייצוא לרשת", "בקרה לפי מודל", "בקרת יבוא", "פריקת סוללה בבוקר", "תעריף לילה"],
 };
 
 async function checkModes(page, states) {
@@ -47,10 +47,21 @@ async function run(engine, executablePath, device) {
     await page.evaluate(ids => {
       const card = document.querySelector("sungrow-grid-pid-card");
       window.calls = [];
-      window.publish = (language, values) => {
+      window.confirmations=[];
+      window.allow=true;
+      window.confirm=message=>{confirmations.push(message);return allow;};
+      window.publish = (language, values, model, admin=true, renamed=false) => {
         document.documentElement.dir = language === "he" ? "rtl" : "ltr";
         const states = Object.fromEntries(values.map((state, i) => [ids[i], {state}]));
-        card.hass = {language, states, callService(...args) {
+        states["number.sem_export_target"] = {state:"10000",attributes:{min:0,max:17000,step:100}};
+        if(states[ids[1]]){
+          states[ids[1]].attributes={sem_model_control:true,model_status:values[1]==="on"?"waiting":"off",...model};
+          if(renamed){
+            states["switch.my_model"]=states[ids[1]];
+            states[ids[1]]={state:"on",attributes:{model_status:"active"}};
+          }
+        }
+        card.hass = {language, states, user:{is_admin:admin},callService(...args) {
           calls.push(args);
           return new Promise((resolve, reject) => { window.pending = {resolve, reject}; });
         }};
@@ -59,15 +70,21 @@ async function run(engine, executablePath, device) {
     const modes = page.getByRole("switch");
     for (const [lang, names] of Object.entries(labels)) {
       const send = states => page.evaluate(([lang, states]) => publish(lang, states), [lang, states]);
-      const states = ["on", "off", "on", "off"];
+      const states = ["on", "off", "off", "on", "off"];
       await send(states);
       assert.equal(await page.locator(".header button").count(), 0);
       assert.equal(await page.locator("[data-day]").count(), 7);
       assert.deepEqual(await page.locator(".section .line strong").allTextContents(), names);
       assert.deepEqual(await modes.evaluateAll(items => items.map(b => b.getAttribute("aria-label"))), names);
       await checkModes(page, states);
+      // Cancelled model activation must send no command.
+      await page.evaluate(()=>{allow=false;confirmations.length=0;});
+      await modes.nth(1).click();
+      assert.match(await page.evaluate(()=>confirmations[0]),{en:/until OFF/,ru:/до выключения/,he:/עד לכיבוי/}[lang]);
+      assert.equal(await page.evaluate(()=>calls.length),0);
+      await page.evaluate(()=>{allow=true;});
 
-      // Exercise both directions on each of the four switches.
+      // Exercise both directions on each of the five switches.
       for (let round = 0; round < 2; round++) {
         for (const [i, entity_id] of entities.entries()) {
           const button = modes.nth(i);
@@ -87,10 +104,62 @@ async function run(engine, executablePath, device) {
         }
       }
 
-      await send(["unknown", "unavailable"]); // Other two entities absent.
-      assert.equal(await page.locator("[data-switch]:disabled").count(), 4);
-      assert.deepEqual(await modes.allTextContents(), Array(4).fill("—"));
-      await send(["on", "off", "on", "off"]);
+      const attrs = {model_status:"active",target_w:12500,reason:"active",expires_at:Date.now()/1000+60,gain:2.5};
+      const update = (state, changes) => page.evaluate(([lang,state,model]) =>
+        publish(lang, ["on",state,"off","on","off"], model), [lang,state,{...attrs,...changes}]);
+      await update("on");
+      const target = page.locator("[data-model-target]");
+      const status = page.locator("[data-model-status]");
+      assert.match(await target.textContent(), /12.500 W/);
+      assert.equal(await page.locator('[data-entity="number.sem_export_target"]').inputValue(),"10000");
+      assert.match(await status.textContent(),{en:/temporary/,ru:/временная/,he:/זמני/}[lang]);
+      const size=page.viewportSize();
+      await page.setViewportSize({width:320,height:640});
+      assert.ok(await page.locator(".model").evaluate(el => el.scrollWidth<=el.clientWidth && el.getBoundingClientRect().right<=innerWidth && el.getBoundingClientRect().left>=0));
+      await page.locator(".model summary").click();
+      assert.match(await page.locator("[data-model-gain]").textContent(),/2.50/);
+      await update("on",{target_w:10000,gain:0});
+      assert.match(await status.textContent(),{en:/base target/,ru:/штатную цель/,he:/היעד הרגיל/}[lang]);
+      assert.match(await target.textContent(),/10.000 W/);
+      await update("off",{model_status:"restoring",reason:"restoring"});
+      assert.match(await status.textContent(),{en:/Restoring/,ru:/Восстанавливаем/,he:/שחזור/}[lang]);
+      assert.equal(await target.textContent(),"");
+      await update("on",{model_status:"paused",reason:"weather"});
+      assert.equal(await target.textContent(),"");
+      assert.match(await status.textContent(),{en:/forecast/,ru:/прогноз/,he:/תחזית/}[lang]);
+      assert.ok(await page.locator(".model details").evaluate(el=>el.open));
+      await update("on",{expires_at:Date.now()/1000+0.5});
+      await target.waitFor({state:"hidden",timeout:3000});
+      assert.equal(await target.textContent(),"");
+      for(const state of ["off","unknown","unavailable"]){
+        await update(state);
+        assert.equal(await target.textContent(),"");
+        assert.equal(await modes.nth(1).getAttribute("aria-checked"),"false");
+      }
+      await page.setViewportSize(size);
+      // With no administrator rights, OFF cannot be enabled. ON remains stoppable.
+      await page.evaluate(lang=>publish(lang,["on","off"],null,false,true),lang);
+      assert.ok(await modes.nth(1).isDisabled());
+      assert.match(await page.locator("[data-model-notice]").textContent(),{en:/administrator/,ru:/администратор/,he:/מנהל/}[lang]);
+      await page.evaluate(lang=>publish(lang,["on","on"],null,false,true),lang);
+      assert.ok(await modes.nth(1).isEnabled());
+      assert.equal(await modes.nth(1).textContent(),"ON");
+      await page.evaluate(()=>{confirmations.length=0;});
+      await modes.nth(1).click();
+      assert.deepEqual(await page.evaluate(()=>calls.splice(0)),[["switch","turn_off",{entity_id:"switch.my_model"}]]);
+      assert.equal(await page.evaluate(()=>confirmations.length),0);
+      await page.evaluate(()=>pending.resolve());
+      await page.evaluate(lang=>publish(lang,["on","off"],null,true,true),lang);
+      await modes.nth(1).click();
+      assert.deepEqual(await page.evaluate(()=>calls.splice(0)),[["switch","turn_on",{entity_id:"switch.my_model"}]]);
+      await page.evaluate(()=>pending.resolve());
+      await send(["on"]);
+      assert.ok(await modes.nth(1).isDisabled());
+      assert.equal(await modes.nth(1).textContent(),"—");
+      await send(["unknown", "unavailable"]); // Other three entities absent.
+      assert.equal(await page.locator("[data-switch]:disabled").count(), 5);
+      assert.deepEqual(await modes.allTextContents(), Array(5).fill("—"));
+      await send(["on", "off", "off", "on", "off"]);
       await modes.last().click();
       await page.evaluate(() => pending.reject(new Error("Missing no-battery-discharge scene")));
       assert.ok(await modes.last().isEnabled());
