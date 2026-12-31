@@ -78,7 +78,7 @@ const model = states["switch.sem_model_control"] = {
 };
 const status = () => nodes.get("[data-model-status]").textContent;
 const target = () => nodes.get("[data-model-target]").textContent;
-card.hass={states};
+card.hass={states,user:{is_admin:true}};
 assert.equal(target(),"0 W");
 assert.match(status(),/Active/);
 assert.match(nodes.get("[data-model-gain]").textContent,/2.50/);
@@ -108,6 +108,7 @@ model.state="on";
 card.hass={states,user:{is_admin:false}};
 assert.equal(switches[1].disabled,false,"An authorized HA user may turn control off");
 assert.equal(target(),"13,000 W");
+assert.equal(nodes.get("[data-model-gain]").textContent,"");
 states["switch.renamed_model"]=model;
 card.hass={states};
 assert.equal(switches[1].disabled,true,"Ambiguous control entities cannot be selected");

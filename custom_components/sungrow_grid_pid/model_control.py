@@ -47,6 +47,7 @@ class ModelControl:
     def _init_model(self, saved):
         self.model_enabled = saved.get("model_enabled") is True
         self.model_entity_id = None
+        self.model_revision = None
         self.model_target_w = self.model_gain = self.model_expires_at = None
         self.model_status = self.model_reason = "waiting" if self.model_enabled else "off"
         self._model_retry = self._model_ack = 0
@@ -76,6 +77,9 @@ class ModelControl:
         self.model_target_w = target
         self.model_gain = plan.get("gain")
         self.model_expires_at = plan.get("expires_at")
+        # Display-only acknowledgement. Never consulted by dispatch or persisted.
+        revision = plan.get("revision")
+        self.model_revision = revision if isinstance(revision, str) and len(revision) == 32 else None
 
     def _model_source(self):
         data = getattr(self.hass, "data", {})

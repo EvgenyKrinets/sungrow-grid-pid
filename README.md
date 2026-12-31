@@ -4,6 +4,8 @@
 
 # Sungrow Energy Manager
 
+[Сегодня и управление по модели · Today and Model Control · היום ובקרה לפי מודל](docs/live-status.md)
+
 **Smarter grid export. Smoother battery control. More useful solar energy.**
 
 A Home Assistant integration for **stable solar export**, **grid import control**, **scheduled morning battery discharge**, and **night tariff optimization** on supported Sungrow hybrid inverter systems.
