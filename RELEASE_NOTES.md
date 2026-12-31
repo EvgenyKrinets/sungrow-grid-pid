@@ -1,17 +1,17 @@
 ## Русский
 
-При часовом запросе Solar и SEM могут удерживать только уже принятый план до окончания его срока и максимум 30 секунд после границы часа. Новых команд в это время нет. Ошибка проверки или потеря телеметрии прекращает удержание. При включённом управлении по модели SEM читает точный максимум зарядки. Если лимит лежит вне сетки шага и его точное восстановление не подтверждено, SEM оставляет лимит без изменений, показывает паузу и сохраняет штатную цель в настройках.
+SEM проверяет разрешённый предел и показания инвертора перед приёмом адаптивной цели Solar. Смена таких целей ограничена интервалом 15 минут. При проблемах с данными сохраняются штатные проверки, пауза и механизм восстановления. Ручные параметры, расписание и резерв остаются прежними.
 
-Для совместной работы обновите Solar Yield Forecast до 1.23.0 и Sungrow Energy Manager до 4.6.0. Если источник недоступен, при полном покрытии и свежих показаниях доступна только базовая цель, без новых продаж и принудительных разрядов по прогнозу. Через три часа с успешной проверки прогнозное управление приостанавливается. Со старой версией сохраняется 30-минутное ограничение.
+Обновите через HACS обе интеграции до Solar Yield Forecast 1.24.0 и Sungrow Energy Manager 4.7.0 и перезапустите Home Assistant. По умолчанию разрешённый экспорт в оптимизаторе равен нулю. Новая стратегия доступна для просмотра, прежний режим управления сохраняется. Положительное значение разрешает адаптивную цель только при включённом управлении по модели и успешных проверках. Сравнение на экране не включает управление, продажу утром или заряд от сети.
 
 ## English
 
-During an hourly request, Solar and SEM may retain an already accepted plan until its original expiry, for at most 30 seconds past the hour. No new control commands are issued during this hold. Failed checks or missing telemetry end the hold. With Model Control on, SEM reads an exact charge maximum. If the limit falls outside the step grid and exact restoration is unverified, SEM leaves the limit unchanged, shows a pause and preserves the configured base target.
+SEM checks the permitted limit and inverter readings before accepting a rolling target from Solar. Changes to these targets are spaced by 15 minutes. Existing validation, pause and recovery rules apply on invalid input. Manual settings, schedule and reserve are preserved.
 
-Pair Solar Yield Forecast 1.23.0 with Sungrow Energy Manager 4.6.0. During an outage only the base target is available with complete coverage and fresh readings. No new forecast sales or forced discharges are allowed. Forecast control pauses three hours after the last successful check. Older peers retain the 30-minute cutoff.
+Update both integrations through HACS to Solar Yield Forecast 1.24.0 and Sungrow Energy Manager 4.7.0 and restart Home Assistant. Permitted export in Optimizer defaults to zero, keeping the new strategy in preview and preserving existing control. A positive value allows rolling targets only with Model Control enabled and all checks passed. Comparing scenarios never enables control, morning sales or grid charging.
 
 ## עברית
 
-בבדיקה השעתית ניתן לשמור רק תוכנית שכבר אושרה, עד תום התוקף המקורי ולכל היותר 30 שניות מעבר לשעה. בזמן ההמתנה אין פקודות חדשות. כשל בבדיקה או אובדן נתונים מפסיקים את ההמתנה. בבקרה לפי מודל SEM קורא את ערך הטעינה המרבי המדויק. אם הערך חורג ממדרגות הכוונון ואין אישור לשחזור מדויק, SEM שומר את המגבלה ללא שינוי, מציג השהיה ושומר את יעד הבסיס בהגדרות.
+לפני אישור יעד דינמי מ־Solar, מערכת SEM בודקת את מגבלת היצוא המותרת ואת קריאות הממיר. מרווח שינוי היעד הוא 15 דקות. במקרה של נתונים שגויים נשמרים כללי הבדיקה, ההשהיה והשחזור הקיימים. ההגדרות הידניות, לוח הזמנים והרזרבה נשמרים.
 
-יש לעדכן יחד את Solar Yield Forecast לגרסה 1.23.0 ואת Sungrow Energy Manager לגרסה 4.6.0. בכשל של השירות ניתן להשתמש רק ביעד הבסיס עם כיסוי מלא וקריאות עדכניות, ללא מכירות חדשות או פריקות כפויות לפי התחזית. בקרת התחזית מושהית שלוש שעות אחרי הבדיקה המוצלחת האחרונה. בגרסאות ישנות נשמרת מגבלת 30 הדקות.
+עדכנו דרך HACS את שתי האינטגרציות לגרסאות Solar Yield Forecast 1.24.0 ו־Sungrow Energy Manager 4.7.0 והפעילו מחדש את Home Assistant. ברירת המחדל ליצוא המותר במיטוב היא אפס. המצב החדש זמין לצפייה והבקרה הקיימת נשמרת. ערך חיובי מאפשר יעדים דינמיים רק כאשר הבקרה לפי מודל מופעלת וכל הבדיקות עברו בהצלחה. השוואת תרחישים אינה מפעילה בקרה, מכירה בבוקר או טעינה מהרשת.

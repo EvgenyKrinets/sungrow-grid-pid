@@ -2,6 +2,12 @@
 
 The latest stable release is documented in [GitHub Releases](https://github.com/EvgenyKrinets/sungrow-grid-pid/releases). This project retains the historical domain `sungrow_grid_pid` for upgrade compatibility.
 
+## v4.7.0 — Rolling export targets
+
+- Accept a rolling target only from a compatible planner with an explicit limit and current inverter evidence.
+- Recheck telemetry, reserve and the night switch. Keep baseline recovery available during the 15-minute holdoff.
+- Keep model control, export, tariff settings and the existing charge-limit recovery guard intact.
+
 ## v4.6.0 — Hourly weather and charge recovery
 
 - Accept hourly source checks from Solar 1.23.0. Keep the original expiry of an accepted plan through a short weather request. Pause forecast decisions after three hours without a successful check.
