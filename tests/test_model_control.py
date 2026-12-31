@@ -196,6 +196,8 @@ class ModelControlTests(unittest.IsolatedAsyncioTestCase):
         await self.m.tick(None)
         attributes = switch.extra_state_attributes
         display = attributes.pop("display")
+        owner=display.pop("dispatch")
+        self.assertEqual(owner["owner"],"legacy")
         self.assertEqual(display, {
             "restore_blocked": False,
             "revision": None, "charge_readback": True,

@@ -1,17 +1,17 @@
 ## Русский
 
-SEM проверяет разрешённый предел и показания инвертора перед приёмом адаптивной цели Solar. Смена таких целей ограничена интервалом 15 минут. При проблемах с данными сохраняются штатные проверки, пауза и механизм восстановления. Ручные параметры, расписание и резерв остаются прежними.
+В SEM вместо второго тумблера видны владелец, подтверждённые решения и сохранённые ручные режимы. Управление включается администратором в **Solar → Оптимизация**. Экспорт, ночь и утро принимают решения Solar. Переключатель импорта, допуски и задержки остаются ручными.
 
-Обновите через HACS обе интеграции до Solar Yield Forecast 1.24.0 и Sungrow Energy Manager 4.7.0 и перезапустите Home Assistant. По умолчанию разрешённый экспорт в оптимизаторе равен нулю. Новая стратегия доступна для просмотра, прежний режим управления сохраняется. Положительное значение разрешает адаптивную цель только при включённом управлении по модели и успешных проверках. Сравнение на экране не включает управление, продажу утром или заряд от сети.
+Обновите через HACS обе интеграции до Solar Yield Forecast 1.25.0 и Sungrow Energy Manager 4.8.0 и перезапустите Home Assistant. **ON** разрешает автоматические действия при проверенном плане. **OFF** возвращает сохранённые ручные режимы. Настройки тарифа, допустимого экспорта, мощности разряда и резерва сохраняются. При нулевом разрешённом экспорте или неподтверждённом точном восстановлении лимита зарядки новые команды модели заблокированы.
 
 ## English
 
-SEM checks the permitted limit and inverter readings before accepting a rolling target from Solar. Changes to these targets are spaced by 15 minutes. Existing validation, pause and recovery rules apply on invalid input. Manual settings, schedule and reserve are preserved.
+SEM displays ownership, confirmed decisions and saved manual modes. The administrator switch lives in **Solar → Optimization**. Solar supplies export, night and morning decisions. The import switch, dead bands, delays and protections stay independent.
 
-Update both integrations through HACS to Solar Yield Forecast 1.24.0 and Sungrow Energy Manager 4.7.0 and restart Home Assistant. Permitted export in Optimizer defaults to zero, keeping the new strategy in preview and preserving existing control. A positive value allows rolling targets only with Model Control enabled and all checks passed. Comparing scenarios never enables control, morning sales or grid charging.
+Update both integrations through HACS to Solar Yield Forecast 1.25.0 and Sungrow Energy Manager 4.8.0 and restart Home Assistant. **ON** authorizes verified automatic decisions. **OFF** restores manual preferences. The tariff, approved export limit, discharge power and backup reserve are preserved. Zero permitted export or an unverified exact charge-limit restore blocks new model commands.
 
 ## עברית
 
-לפני אישור יעד דינמי מ־Solar, מערכת SEM בודקת את מגבלת היצוא המותרת ואת קריאות הממיר. מרווח שינוי היעד הוא 15 דקות. במקרה של נתונים שגויים נשמרים כללי הבדיקה, ההשהיה והשחזור הקיימים. ההגדרות הידניות, לוח הזמנים והרזרבה נשמרים.
+ב־SEM מוצגים הגורם השולט, החלטות מאומתות והמצבים הידניים השמורים. מתג המנהל נמצא במסך **Solar ← מיטוב**. המודל מספק החלטות ליצוא, ללילה ולבוקר. מתג היבוא, טווחי הסטייה, ההשהיות וההגנות נשארים ידניים.
 
-עדכנו דרך HACS את שתי האינטגרציות לגרסאות Solar Yield Forecast 1.24.0 ו־Sungrow Energy Manager 4.7.0 והפעילו מחדש את Home Assistant. ברירת המחדל ליצוא המותר במיטוב היא אפס. המצב החדש זמין לצפייה והבקרה הקיימת נשמרת. ערך חיובי מאפשר יעדים דינמיים רק כאשר הבקרה לפי מודל מופעלת וכל הבדיקות עברו בהצלחה. השוואת תרחישים אינה מפעילה בקרה, מכירה בבוקר או טעינה מהרשת.
+עדכנו דרך HACS לגרסאות Solar Yield Forecast 1.25.0 ו־Sungrow Energy Manager 4.8.0 והפעילו מחדש את Home Assistant. מצב **ON** מתיר החלטות אוטומטיות מאומתות. **OFF** מחזיר את המצבים הידניים השמורים. התעריף, מגבלת היצוא, הספק הפריקה והעתודה נשמרים. מגבלת יצוא מאושרת אפס או שחזור לא מאומת של מגבלת הטעינה חוסמים פקודות חדשות מהמודל.

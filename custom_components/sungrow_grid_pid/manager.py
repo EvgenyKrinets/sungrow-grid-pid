@@ -12,6 +12,7 @@ from homeassistant.helpers.storage import Store
 from .tariff import is_discount_time, schedule_snapshot
 from .import_control import next_limit
 from .model_control import ModelControl
+from .forecast_owner import ForecastOwner
 
 _LOGGER = logging.getLogger(__name__)
 OLD_AUTOMATION = "automation.simple_grid_battery_controller"
@@ -28,7 +29,7 @@ def numeric(hass, entity):
         return None
 
 
-class EnergyManager(ModelControl):
+class EnergyManager(ForecastOwner, ModelControl):
     """No direct battery control until user enables the manager switch."""
 
     def __init__(self, hass, entry):
@@ -81,6 +82,7 @@ class EnergyManager(ModelControl):
         self.listeners = []
         self._tick_lock = asyncio.Lock()
         self._init_model({})
+        self._init_owner({})
         self._store = Store(hass, 1, "sungrow_energy_manager_" + entry.entry_id)
 
     async def persist(self):
@@ -89,6 +91,10 @@ class EnergyManager(ModelControl):
             "enabled": self.enabled,
             "model_enabled": self.model_enabled,
             "model_journal": self._model_journal,
+            "solar_morning": self._morning_owner,
+            "solar_morning_seen": self._morning_seen,
+            "solar_night": self._night_owner,
+            "solar_window": self._window_seen,
             "morning_enabled": self.morning_enabled,
             "tariff_enabled": self.tariff_enabled,
             "import_enabled": self.import_enabled,
@@ -356,6 +362,7 @@ class EnergyManager(ModelControl):
             _LOGGER.exception("Unable to switch Sungrow night tariff mode to %s", desired)
             self.tariff_status = "ERROR: scene activation failed; retry in 30 seconds"
             self._tariff_retry_at = self.hass.loop.time() + 30
+            self._scene_until = self.hass.loop.time()+15
             self.notify()
             return False
         self.import_settle_until = self.hass.loop.time() + 2
@@ -504,6 +511,11 @@ class EnergyManager(ModelControl):
                 if self.tariff_enabled:
                     self.tariff_status = "Paused: Morning Forced Discharge has priority"
                 self.morning_status = "Resumed: monitoring forced discharge after HA restart"
+        elif (self._morning_owner or self._night_owner or self.paired_master
+              or self.model_enabled and not self._model_source() and self._window_seen):
+            # Never reissue a forecast scene on startup. Let verified telemetry
+            # and the persisted ownership record drive recovery on the next tick.
+            self.status="Waiting for Solar"
         elif self.tariff_enabled:
             # Tariff is independent of Grid Target and resumes after HA restart.
             await self.apply_tariff(force=True)
@@ -535,7 +547,8 @@ class EnergyManager(ModelControl):
             self._resume_retry_at = self.hass.loop.time() + 30
 
     async def begin_forced(self):
-        if self.model_enabled or self._model_journal:
+        if (self.model_enabled or self._model_journal or self._morning_owner or self._night_owner
+                or self._morning_seen==self._tariff_now().date().isoformat()):
             self.morning_status = "blocked_by_model"
             self.notify()
             return
@@ -712,7 +725,8 @@ class EnergyManager(ModelControl):
         scheduled_now = now.hour == self.start_time.hour and now.minute == self.start_time.minute
         attempt_key = (now.date(), scheduled_minute)
         already_completed = self.last_run_date == now.date() and self.last_run_time == scheduled_minute
-        if (self.model_enabled or self._model_journal) and self.morning_enabled:
+        if (self.model_enabled or self._model_journal or self._morning_owner or self._night_owner
+                or self._morning_seen==now.date().isoformat()) and self.morning_enabled:
             self.morning_status = "blocked_by_model"
             if scheduled_now:
                 self.last_attempt_minute = attempt_key
@@ -729,14 +743,22 @@ class EnergyManager(ModelControl):
                 self.notify()
                 return
 
-        if self.tariff_enabled:
+        if not await self._owner_step(now):
+            await self._release_model(self._policy_reason)
+            if not self._morning_owner and self.hass.loop.time()>=self._scene_until:
+                await self._tick_import()
+            self.notify()
+            return
+        if self.tariff_enabled and not self._lease:
             if not await self.apply_tariff(now):
                 await self._release_model("tariff")
                 self.import_status = "Import waiting for tariff scene"
+                if self.hass.loop.time()>=self._scene_until and self.paired_master and not self._resume_scene_pending:
+                    await self._tick_import()
                 self.notify()
                 return
         await self._tick_import()
-        if not await self._select_model() or not self.enabled:
+        if not await self._select_model() or not self.effective_grid:
             return
 
         export = numeric(self.hass, self.setting("export_entity"))
@@ -804,6 +826,7 @@ async def setup_manager(hass, entry):
     manager = EnergyManager(hass, entry)
     prior = await manager._store.async_load() or {}
     manager._init_model(prior)
+    manager._init_owner(prior)
     if prior.get("last_run"):
         try:
             from datetime import date

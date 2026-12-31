@@ -2,6 +2,12 @@
 
 The latest stable release is documented in [GitHub Releases](https://github.com/EvgenyKrinets/sungrow-grid-pid/releases). This project retains the historical domain `sungrow_grid_pid` for upgrade compatibility.
 
+## v4.8.0 — One Forecast control
+
+- Display saved manual modes separately from Solar decisions. Preserve independent Import Control.
+- Verify short-lived policies, scene readback and restart ownership across midnight.
+- Require an explicit bounded PV-only morning plan, thermal and BMS evidence and a physical SOC stop.
+
 ## v4.7.0 — Rolling export targets
 
 - Accept a rolling target only from a compatible planner with an explicit limit and current inverter evidence.
