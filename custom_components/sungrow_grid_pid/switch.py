@@ -122,9 +122,44 @@ class ModelSwitch(SwitchEntity):
     def is_on(self):
         return self.manager.model_enabled
 
+    def _display(self):
+        """Report the loop's last target separately from the inverter's output."""
+        manager = self.manager
+        baseline = manager.params.get("export_target")
+        running = (manager.enabled and manager._ready and not manager.forced
+                   and not manager._resume_scene_pending and not manager._model_cancel
+                   and manager.model_status not in ("restoring", "error", "waiting")
+                   and manager.status.startswith("Grid Target:"))
+        evidence = None
+        try:
+            source = manager._model_source()
+            if callable(getattr(source, "display_status", None)):
+                evidence = source.display_status(manager)
+        except Exception:
+            # An absent or incompatible dashboard peer cannot interrupt control.
+            evidence = None
+        # A matching HA number is a readback, not a hardware acknowledgement.
+        record = manager._model_journal
+        readback = None
+        if record and manager.model_status == "active":
+            try:
+                readback = manager._model_charge() == record["command"]
+            except (ValueError, KeyError, TypeError, AttributeError, OverflowError):
+                pass
+        return {
+            "revision": manager.model_revision,
+            "charge_readback": readback,
+            "version": 1, "base_w": baseline, "grid": manager.enabled,
+            "running": bool(running), "solar": evidence,
+            "soc": manager.setting("soc_entity"),
+            "reserve": manager.setting("reserve_soc_entity"),
+            "export": manager.setting("export_entity"),
+        }
+
     @property
     def extra_state_attributes(self):
         return {
+            "display": self._display(),
             "sem_model_control": True,
             "model_status": self.manager.model_status,
             "target_w": self.manager.model_target_w,

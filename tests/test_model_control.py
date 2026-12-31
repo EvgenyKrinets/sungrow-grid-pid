@@ -77,13 +77,53 @@ class ModelControlTests(unittest.IsolatedAsyncioTestCase):
         await switch.async_turn_on()
         self.assertTrue(switch.is_on)
         await self.m.tick(None)
-        self.assertEqual(switch.extra_state_attributes, {
+        attributes = switch.extra_state_attributes
+        display = attributes.pop("display")
+        self.assertEqual(display, {
+            "revision": None, "charge_readback": True,
+            "version": 1, "base_w": 10000, "grid": True, "running": True, "solar": None,
+            "soc": "sensor.soc", "reserve": "number.reserve", "export": "sensor.export",
+        })
+        self.assertEqual(attributes, {
             "sem_model_control": True,
             "model_status": "active", "reason": "active", "target_w": 0,
             "expires_at": self.plan["expires_at"], "gain": 0.22
         })
         await switch.async_turn_off()
         self.assertFalse(switch.is_on)
+
+    async def test_revision_is_acknowledged_only_at_selection(self):
+        self.plan["revision"] = "a" * 32
+        await self.activate()
+        switch = switch_module.ModelSwitch(self.m)
+        self.plan = dict(self.plan, revision="b" * 32)
+        self.assertEqual(switch.extra_state_attributes["display"]["revision"], "a" * 32)
+        await self.m.tick(None)
+        self.assertEqual(switch.extra_state_attributes["display"]["revision"], "b" * 32)
+        await self.m.set_model(False)
+        self.assertIsNone(switch.extra_state_attributes["display"]["revision"])
+
+    async def test_display_only_reads_peer_and_preserves_paused_target(self):
+        await self.activate()
+        self.plan = None
+        self.planner.control_reason = "weather"
+        await self.m.tick(None)
+        evidence = {"version": 1, "weather": "age", "accepted": False}
+        self.planner.display_status = Mock(return_value=evidence)
+        service_count = len(self.calls)
+        request_count = self.planner.request_sem_plan.call_count
+        switch = switch_module.ModelSwitch(self.m)
+        a = switch.extra_state_attributes
+        self.assertEqual(a["model_status"], "paused")
+        self.assertIsNone(a["target_w"])
+        self.assertEqual(a["display"]["base_w"], 10000)
+        self.assertEqual(a["display"]["solar"], evidence)
+        self.planner.display_status.side_effect = RuntimeError()
+        self.m.forced = True
+        self.assertFalse(switch.extra_state_attributes["display"]["running"])
+        self.assertIsNone(switch.extra_state_attributes["display"]["solar"])
+        self.assertEqual(request_count, self.planner.request_sem_plan.call_count)
+        self.assertEqual(service_count, len(self.calls))
 
     async def test_zero_is_real_temporary_target_and_off_reverts(self):
         await self.activate()
