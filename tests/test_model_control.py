@@ -55,6 +55,52 @@ class ModelControlTests(unittest.IsolatedAsyncioTestCase):
     def values(self):
         return [data["value"] for domain, _, data in self.calls if domain == "number"]
 
+    async def test_adaptive_caps_schedule_and_monotonic_holdoff(self):
+        self.planner.weather_contract = 2
+        now = self.now.timestamp()
+        self.plan.update(version=2, mode="fresh", revision="a"*32, checked_at=now,
+                         adaptive=1, authorized_w=13000, target_w=8700)
+        self.plan["day"].update(hold=False, morning_kwh=0.)
+        self.m.params["delay"]=3600
+        setting = self.m.setting
+        def mapped(key):
+            return "sensor.export_power" if key=="export_entity" else setting(key)
+        self.m.setting=mapped
+        self.states["sensor.export_power"]=self.states["sensor.export"]
+        self.states["switch.export_power_limit"]=SimpleNamespace(state="on",attributes={})
+        for key in ("number.export_power_limit","sensor.export_power_limit"):
+            self.states[key]=SimpleNamespace(state="15000",attributes={"unit_of_measurement":"W"},
+                                             last_reported=self.now)
+        await self.activate()
+        self.assertEqual(self.m.model_status,"active")
+        for bad in (dict(authorized_w=8000), dict(authorized_w=15001), dict(authorized_w=True),
+                    dict(adaptive=2),dict(target_w=14000),dict(revision=None),dict(revision="b"),
+                    dict(day={"hold":False}),dict(day={**self.plan["day"],"hold":True})):
+            with patch.dict(self.plan,bad):
+                self.assertEqual(self.m._model_input()[0],"invalid_plan")
+        for key,value in (("switch.export_power_limit","off"),("number.export_power_limit","14500")):
+            with patch.object(self.states[key],"state",value):
+                self.assertEqual(self.m._model_input()[0],"invalid_plan")
+        for key in ("number.reserve","number.charge","sensor.soc","sensor.export_power_limit"):
+            with patch.object(self.states[key],"last_reported",self.now-timedelta(seconds=601)):
+                self.assertNotEqual(self.m._model_input()[0],"active")
+        self.plan["target_w"]=8100
+        self.assertEqual(self.m._model_input()[0],"settling")
+        self.m._adaptive_time-=901
+        self.assertEqual(self.m._model_input()[0],"active")
+        self.assertFalse(self.calls)
+
+    async def test_paused_restore_guard_publishes_no_transient_unblocked_state(self):
+        self.maximum_limit()
+        self.plan=None
+        self.planner.control_reason="night"
+        await self.activate()
+        seen=[]
+        with patch.object(self.m,"notify",lambda:seen.append(self.m.restore_blocked)):
+            await self.m.tick(None)
+        self.assertTrue(seen and all(seen))
+        self.assertFalse(self.calls)
+
     async def test_hourly_peer_never_extends_plan_or_accepts_an_older_contract(self):
         self.planner.weather_contract = 2
         await self.m.set_model(True)

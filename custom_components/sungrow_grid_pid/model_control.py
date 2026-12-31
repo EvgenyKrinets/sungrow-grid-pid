@@ -54,6 +54,7 @@ class ModelControl:
 
     weather_contract = 2
     weather_hold_seconds = 30
+    adaptive_contract = 1
 
     def _init_model(self, saved):
         self.model_enabled = saved.get("model_enabled") is True
@@ -61,6 +62,8 @@ class ModelControl:
         self.model_revision = None
         self._accepted_offer = None
         self.restore_blocked = False
+        self._adaptive_last = None
+        self._adaptive_time = 0.
         self.model_target_w = self.model_gain = self.model_expires_at = None
         self.model_status = self.model_reason = "waiting" if self.model_enabled else "off"
         self._model_retry = self._model_ack = 0
@@ -99,7 +102,7 @@ class ModelControl:
     def _offer_identity(plan):
         return tuple(plan.get(k) for k in (
             "source", "date", "revision", "issued_at", "expires_at", "checked_at",
-            "target_w", "baseline_w", "reserve_pct", "soc_pct", "gain",
+            "target_w", "baseline_w", "reserve_pct", "soc_pct", "gain", "adaptive", "authorized_w",
         ))
 
     def _model_source(self):
@@ -172,13 +175,17 @@ class ModelControl:
             soc = _reading(self.hass.states.get(self.setting("soc_entity")), "%", now, 600)
             reserve = _reading(self.hass.states.get(self.setting("reserve_soc_entity")), "%")
             self._check_model_power(now)
-            if cached or plan.get("mode") == "checking":
+            if cached or plan.get("mode") == "checking" or plan.get("adaptive"):
                 _reading(self.hass.states.get(self.setting("charge_entity")), "W", now, 600)
                 _reading(self.hass.states.get(self.setting("reserve_soc_entity")), "%", now, 600)
             if not 0 <= reserve <= soc <= 100 or reserve != plan["reserve_pct"]:
                 return "telemetry", None
         except (TypeError, ValueError, KeyError, AttributeError, OverflowError):
             return "telemetry", None
+        if plan.get("adaptive") and plan["target_w"] != self._adaptive_last:
+            if (self._adaptive_last is not None and plan["target_w"] != plan["baseline_w"]
+                    and self.hass.loop.time()-self._adaptive_time < 900):
+                return "settling", None
         # Release any temporary adjustment through the existing undo path.
         # A cache can only authorize observing the normal baseline, never a new target.
         if cached:
@@ -224,6 +231,28 @@ class ModelControl:
             return False
         target, baseline = plan.get("target_w"), plan.get("baseline_w")
         day = plan["day"]
+        if "adaptive" in plan or "authorized_w" in plan:
+            cap = plan.get("authorized_w")
+            revision = plan.get("revision")
+            if (not isinstance(revision,str) or len(revision)!=32
+                    or any(c not in "0123456789abcdef" for c in revision)
+                    or day.get("sell") is not False or day.get("morning_slots") != []
+                    or day.get("grid_kwh") != 0 or day.get("morning_kwh") != 0
+                    or plan.get("version") != 2 or type(plan.get("adaptive")) is not int
+                    or plan["adaptive"] != 1 or type(cap) is not int or cap <= 0
+                    or type(target) is not int or type(baseline) is not int or max(target,baseline)>cap
+                    or self.setting("export_entity") != "sensor.export_power"):
+                return False
+            enabled = self.hass.states.get("switch.export_power_limit")
+            if not enabled or enabled.attributes.get("restored") or enabled.state != "on":
+                return False
+            try:
+                measured = _reading(self.hass.states.get("sensor.export_power_limit"), "W", now, 600)
+                setting = _reading(self.hass.states.get("number.export_power_limit"), "W")
+            except (TypeError, ValueError, AttributeError, OverflowError):
+                return False
+            if measured < cap or measured != setting or day.get("hold") is not self.tariff_enabled:
+                return False
         midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
         return (
             type(plan.get("version")) is int and plan["version"] in (1, 2)
@@ -376,8 +405,8 @@ class ModelControl:
         reason, plan = self._model_input()
         if not plan or record and plan["target_w"] == plan["baseline_w"]:
             await self._release_model(reason if not plan else "waiting")
-            self.notify()
             if record or not self.enabled:
+                self.notify()
                 return False
             try:
                 _, current = self._check_model_power(self._tariff_now())
@@ -385,7 +414,9 @@ class ModelControl:
                     return self._block_charge_adjustment()
             except (TypeError, ValueError, KeyError, AttributeError, OverflowError):
                 self.direction, self.started = 0, None
+                self.notify()
                 return False
+            self.notify()
             return True
         current = self._model_charge()
         if record:
@@ -413,6 +444,9 @@ class ModelControl:
             self.status = "Grid Target: checking weather"
             self.notify()
             return False
+        if plan.get("adaptive") and plan["target_w"] != self._adaptive_last:
+            self._adaptive_last = plan["target_w"]
+            self._adaptive_time = self.hass.loop.time()
         self._model_observed_charge = current
         self._model_state("active", plan)
         return True
