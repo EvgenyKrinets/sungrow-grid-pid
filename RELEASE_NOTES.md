@@ -1,19 +1,17 @@
-## Sungrow Energy Manager 4.5.1
+## Русский
 
-### Русский
+При часовом запросе Solar и SEM могут удерживать только уже принятый план до окончания его срока и максимум 30 секунд после границы часа. Новых команд в это время нет. Ошибка проверки или потеря телеметрии прекращает удержание. При включённом управлении по модели SEM читает точный максимум зарядки. Если лимит лежит вне сетки шага и его точное восстановление не подтверждено, SEM оставляет лимит без изменений, показывает паузу и сохраняет штатную цель в настройках.
 
-- Управление по модели принимает точное максимальное показание лимита зарядки, даже если шаг от минимума не попадает в максимум. Округления нет.
-- Команды и восстановление по-прежнему проверяются по шагу. Если исходный лимит нельзя восстановить, SEM пропускает изменение. Другие блокировки остаются в силе.
-- Обновите обе интеграции через HACS, перезапустите Home Assistant один раз и обновите страницу. Сохранённые настройки не меняются.
+Для совместной работы обновите Solar Yield Forecast до 1.23.0 и Sungrow Energy Manager до 4.6.0. Если источник недоступен, при полном покрытии и свежих показаниях доступна только базовая цель, без новых продаж и принудительных разрядов по прогнозу. Через три часа с успешной проверки прогнозное управление приостанавливается. Со старой версией сохраняется 30-минутное ограничение.
 
-### English
+## English
 
-- Model Control accepts the exact reported charge limit maximum even when the step from the minimum misses it. No rounding is applied.
-- Commands and restores must still follow the original grid. SEM skips an adjustment if it could not restore the initial limit. Other interlocks remain in effect.
-- Update both integrations in HACS, restart Home Assistant once and reload the page. Existing settings are preserved.
+During an hourly request, Solar and SEM may retain an already accepted plan until its original expiry, for at most 30 seconds past the hour. No new control commands are issued during this hold. Failed checks or missing telemetry end the hold. With Model Control on, SEM reads an exact charge maximum. If the limit falls outside the step grid and exact restoration is unverified, SEM leaves the limit unchanged, shows a pause and preserves the configured base target.
 
-### עברית
+Pair Solar Yield Forecast 1.23.0 with Sungrow Energy Manager 4.6.0. During an outage only the base target is available with complete coverage and fresh readings. No new forecast sales or forced discharges are allowed. Forecast control pauses three hours after the last successful check. Older peers retain the 30-minute cutoff.
 
-- בקרה לפי מודל מקבלת את הקריאה המרבית המדויקת של מגבלת הטעינה גם אם הצעדים מהמינימום אינם מגיעים אליה. הקריאה נשמרת ללא עיגול.
-- פקודות ושחזור עדיין מחייבים התאמה לצעד. אם אי אפשר לשחזר את המגבלה המקורית, SEM מדלג על השינוי. יתר ההגנות נשמרות.
-- עדכנו את שתי האינטגרציות ב־HACS, הפעילו מחדש את Home Assistant פעם אחת ורעננו את הדף. ההגדרות נשמרות.
+## עברית
+
+בבדיקה השעתית ניתן לשמור רק תוכנית שכבר אושרה, עד תום התוקף המקורי ולכל היותר 30 שניות מעבר לשעה. בזמן ההמתנה אין פקודות חדשות. כשל בבדיקה או אובדן נתונים מפסיקים את ההמתנה. בבקרה לפי מודל SEM קורא את ערך הטעינה המרבי המדויק. אם הערך חורג ממדרגות הכוונון ואין אישור לשחזור מדויק, SEM שומר את המגבלה ללא שינוי, מציג השהיה ושומר את יעד הבסיס בהגדרות.
+
+יש לעדכן יחד את Solar Yield Forecast לגרסה 1.23.0 ואת Sungrow Energy Manager לגרסה 4.6.0. בכשל של השירות ניתן להשתמש רק ביעד הבסיס עם כיסוי מלא וקריאות עדכניות, ללא מכירות חדשות או פריקות כפויות לפי התחזית. בקרת התחזית מושהית שלוש שעות אחרי הבדיקה המוצלחת האחרונה. בגרסאות ישנות נשמרת מגבלת 30 הדקות.

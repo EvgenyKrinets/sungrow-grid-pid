@@ -52,10 +52,15 @@ def _validate_limit(state, value, *, readback=False):
 class ModelControl:
     """The manager serializes transitions, recovery and PID writes on _tick_lock."""
 
+    weather_contract = 2
+    weather_hold_seconds = 30
+
     def _init_model(self, saved):
         self.model_enabled = saved.get("model_enabled") is True
         self.model_entity_id = None
         self.model_revision = None
+        self._accepted_offer = None
+        self.restore_blocked = False
         self.model_target_w = self.model_gain = self.model_expires_at = None
         self.model_status = self.model_reason = "waiting" if self.model_enabled else "off"
         self._model_retry = self._model_ack = 0
@@ -85,9 +90,17 @@ class ModelControl:
         self.model_target_w = target
         self.model_gain = plan.get("gain")
         self.model_expires_at = plan.get("expires_at")
-        # Display-only acknowledgement. Never consulted by dispatch or persisted.
+        # Retention is restricted to an unchanged, already accepted offer.
+        self._accepted_offer = self._offer_identity(plan) if plan else None
         revision = plan.get("revision")
         self.model_revision = revision if isinstance(revision, str) and len(revision) == 32 else None
+
+    @staticmethod
+    def _offer_identity(plan):
+        return tuple(plan.get(k) for k in (
+            "source", "date", "revision", "issued_at", "expires_at", "checked_at",
+            "target_w", "baseline_w", "reserve_pct", "soc_pct", "gain",
+        ))
 
     def _model_source(self):
         data = getattr(self.hass, "data", {})
@@ -140,7 +153,16 @@ class ModelControl:
                 return "no_plan", None
             now = self._tariff_now()
             source = next(iter(self.hass.data["solar_yield_forecast"]))
-            if not self._valid_model_plan(plan, now, source):
+            contract = getattr(planner, "weather_contract", 1)
+            if (type(contract) is not int or contract not in (1, 2)
+                    or not isinstance(plan, dict) or type(plan.get("version")) is not int
+                    or plan["version"] != contract):
+                return "invalid_plan", None
+            cached = contract == 2 and plan.get("mode") == "cached"
+            if cached:
+                if not self._valid_cached_source(plan, now, source):
+                    return "invalid_plan", None
+            elif not self._valid_model_plan(plan, now, source):
                 return "invalid_plan", None
         except Exception:
             if self.model_reason != "invalid_plan":
@@ -150,11 +172,31 @@ class ModelControl:
             soc = _reading(self.hass.states.get(self.setting("soc_entity")), "%", now, 600)
             reserve = _reading(self.hass.states.get(self.setting("reserve_soc_entity")), "%")
             self._check_model_power(now)
+            if cached or plan.get("mode") == "checking":
+                _reading(self.hass.states.get(self.setting("charge_entity")), "W", now, 600)
+                _reading(self.hass.states.get(self.setting("reserve_soc_entity")), "%", now, 600)
             if not 0 <= reserve <= soc <= 100 or reserve != plan["reserve_pct"]:
                 return "telemetry", None
         except (TypeError, ValueError, KeyError, AttributeError, OverflowError):
             return "telemetry", None
+        # Release any temporary adjustment through the existing undo path.
+        # A cache can only authorize observing the normal baseline, never a new target.
+        if cached:
+            return "cached", None
         return "active", plan
+
+    def _valid_cached_source(self, signal, now, source):
+        checked, end = signal.get("checked_at"), signal.get("valid_until")
+        base = signal.get("baseline_w")
+        return (
+            set(signal) == {"version", "mode", "checked_at", "valid_until", "date",
+                            "source", "baseline_w", "reserve_pct"}
+            and signal["source"] == source and signal["date"] == now.date().isoformat()
+            and _finite(checked) and _finite(end) and checked <= now.timestamp() < end
+            and end <= min(checked + 10800, now.timestamp() + 1800)
+            and type(base) is int and 0 <= base <= 17000 and base % 100 == 0
+            and base == self.params["export_target"] and _finite(signal["reserve_pct"])
+        )
 
     def _valid_model_plan(self, plan, now, source):
         if not isinstance(plan, dict) or not isinstance(plan.get("day"), dict):
@@ -162,11 +204,29 @@ class ModelControl:
         if not all(_finite(plan.get(k)) for k in (
                 "issued_at", "expires_at", "reserve_pct", "soc_pct", "gain")):
             return False
+        if plan.get("version") == 2:
+            checked = plan.get("checked_at")
+            if not _finite(checked) or checked > plan["issued_at"]:
+                return False
+            due = checked + 3600
+            hold = self.weather_hold_seconds if getattr(
+                self._model_source(), "weather_hold_seconds", None) == self.weather_hold_seconds else 0
+            if plan["issued_at"] >= due or plan["expires_at"] > due + hold:
+                return False
+            if plan.get("mode") == "checking":
+                if (not hold or not due <= now.timestamp() < due + hold
+                        or self.model_status != "active" or not self.model_revision
+                        or self._offer_identity(plan) != self._accepted_offer):
+                    return False
+            elif plan.get("mode") != "fresh" or now.timestamp() >= due:
+                return False
+        elif "mode" in plan or "checked_at" in plan:
+            return False
         target, baseline = plan.get("target_w"), plan.get("baseline_w")
         day = plan["day"]
         midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
         return (
-            type(plan.get("version")) is int and plan["version"] == 1
+            type(plan.get("version")) is int and plan["version"] in (1, 2)
             and plan.get("source") == source and plan.get("date") == now.date().isoformat()
             and midnight.timestamp() <= plan["issued_at"] <= now.timestamp() < plan["expires_at"]
             and plan["expires_at"] <= min(plan["issued_at"] + 1800, (midnight + timedelta(days=1)).timestamp())
@@ -286,9 +346,27 @@ class ModelControl:
         await self.persist()
         self.notify()
 
+    def _restorable(self, entity, value):
+        """An off-grid readback alone proves no device write or exact undo."""
+        try:
+            _validate_limit(self.hass.states.get(entity), value)
+        except (ValueError, TypeError, KeyError, AttributeError, OverflowError):
+            return False
+        return True
+
+    def _block_charge_adjustment(self):
+        self.restore_blocked = True
+        self.direction, self.started = 0, None
+        self.status = "Charge unchanged: exact restore unverified"
+        if self.model_status == "active":
+            self._model_state("restore_unverified")
+        self.notify()
+        return False
+
     async def _select_model(self):
         """Return False while a device command is unresolved or telemetry unsafe."""
         record = self._model_journal
+        self.restore_blocked = False
         if record and (not self.model_enabled or self.model_status != "active"):
             await self._release_model("waiting")
             self.notify()
@@ -302,7 +380,9 @@ class ModelControl:
             if record or not self.enabled:
                 return False
             try:
-                self._check_model_power(self._tariff_now())
+                _, current = self._check_model_power(self._tariff_now())
+                if not self._restorable(self.setting("charge_entity"), current):
+                    return self._block_charge_adjustment()
             except (TypeError, ValueError, KeyError, AttributeError, OverflowError):
                 self.direction, self.started = 0, None
                 return False
@@ -324,6 +404,15 @@ class ModelControl:
             # Owner intervention during the PID delay also takes priority.
             await self._manual_model_override()
             return False
+        if not record and not self._restorable(self.setting("charge_entity"), current):
+            self._model_state("restore_unverified")
+            return self._block_charge_adjustment()
+        if plan.get("mode") == "checking":
+            # No PID step, delay carry-over, new ownership or lease during the hold.
+            self.direction, self.started = 0, None
+            self.status = "Grid Target: checking weather"
+            self.notify()
+            return False
         self._model_observed_charge = current
         self._model_state("active", plan)
         return True
@@ -341,14 +430,13 @@ class ModelControl:
         if self.model_enabled:
             # A readable maximum must not unlock a fallback write or become
             # the undo value of a temporary adjustment we cannot restore.
-            try:
-                _validate_limit(self.hass.states.get(entity), baseline)
-            except ValueError:
-                if target is not None:
-                    self._model_state("write_failed")
-                self.status = "ERROR: charge adjustment failed"
+            if not self._restorable(entity, baseline):
+                return self._block_charge_adjustment()
+            if self.setting("charge_entity") != entity or self._model_charge() != charge:
                 return False
         if target is None or target == self.params["export_target"]:
+            if self.model_enabled:
+                _validate_limit(self.hass.states.get(entity), desired)
             await self._write_charge(entity, desired)
             return True
         _validate_limit(self.hass.states.get(entity), desired)
@@ -367,14 +455,20 @@ class ModelControl:
             if plan and self._model_charge() != charge:
                 await self._manual_model_override()
                 return False
-            if (not plan or plan["target_w"] != target or self._model_cancel
+            if (not plan or plan.get("mode") == "checking"
+                    or self._offer_identity(plan) != self._accepted_offer
+                    or plan["target_w"] != target or self._model_cancel
                     or self.setting("charge_entity") != entity
                     or self._check_model_power(self._tariff_now()) != (export, charge)):
                 self._model_journal = before
                 await self.persist()
                 await self._release_model(reason if not plan else "waiting")
                 return False
-            _validate_limit(self.hass.states.get(entity), baseline)
+            if not self._restorable(entity, baseline):
+                # A metadata change during Store.save cannot create ownership.
+                self._model_journal = before
+                await self.persist()
+                return self._block_charge_adjustment()
             _validate_limit(self.hass.states.get(entity), desired)
             try:
                 await self._write_charge(entity, desired)
