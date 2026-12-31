@@ -2,9 +2,26 @@
 
 ## Русский
 
+### Как проверить причину паузы
+
+Откройте **Сегодня** в Solar или **Управление по модели** в SEM. «Дневной экспорт ждёт солнца» относится к дневной цели. Ночное решение может сохранять заряд, разрешать обычное потребление или ожидать начала скидки. Расписание поставщика определяет часы скидки. При потере связи или по окончании срока панель снимает подтверждение.
+
+- **После запуска.** SEM ждёт второй отчёт физического датчика как минимум через секунду после первого. После недоступности датчика подтверждение требуется заново. Восстановленного состояния недостаточно.
+- **Значение не менялось.** Для известных пар SEM сверяет в реестре HA источник и уникальный идентификатор обеих сущностей, проверяет единицы и совпадение показаний. Для резерва это `number.battery_reserved_soc_for_backup` и `sensor.battery_reserved_soc_for_backup`. Свежесть определяет `last_reported` физического датчика. При расхождении значений, ошибке единиц или недоступности источника модель ждёт достоверных данных.
+- **Ждём опрос BMS.** Сверьте время отчёта обоих датчиков тока ниже. Порог в 90 секунд действует и ночью. Возраст на экране относится к последней диагностической выборке. Очередной отчёт разрешает повторную проверку остальных условий.
+
+- `sensor.bms_max_charging_current`
+- `sensor.bms_max_discharging_current`
+
+В темноте без дневного предложения SEM может отдельно принять ночное решение, если прогноз и показания подтверждены. До начала скидки панель показывает «Вне часов скидки». Само ожидание солнца не разрешает экспорт или утреннюю продажу.
+
+**ON** разрешает действия по проверенному плану. **OFF** возвращает ручные режимы. Нулевой разрешённый экспорт или отсутствие подтверждения точного восстановления лимита зарядки блокируют управление экспортом и утреннюю продажу по модели. Отдельное ночное решение не меняет лимит зарядки.
+
+Если хотя бы одно из показаний предельного тока зарядки или разряда BMS старше 90 секунд, SEM приостанавливает управление по модели, в том числе ночью. При редком опросе пауза может повторяться между отчётами.
+
 **Режимы и защита** При ON модель выбирает включение контроля экспорта и его временную цель. Штатная цель остаётся сохранённой. Для работы укажите проверенный предел в настройках оптимизатора и сверьте датчики, режимы сцен и расписание в SEM. Результат месячного сравнения сам по себе команд не даёт.
 
-Ночное и утреннее решения действуют до 20 минут с момента расчёта независимо от дневной цели. Ночь определяется календарём поставщика. После полуночи применяется цена новых суток, дата начала окна сохраняется. Экономика сравнивает покупку с упущенной продажей, потерями и износом. Только ожидаемая обрезка снижает упущенную продажу. Фиксированные платежи из неё не вычитаются.
+Ночное и утреннее решения действуют до 20 минут с момента расчёта независимо от дневной цели. Часы скидки определяются календарём поставщика. После полуночи применяется цена новых суток, дата начала окна сохраняется. Экономика сравнивает покупку с упущенной продажей, потерями и износом. Только ожидаемая обрезка снижает упущенную продажу. Фиксированные платежи из неё не вычитаются.
 
 Модель может начать разряд один раз в заданную минуту до рассвета. Нужны положительный эффект, свежие показания SOC, температуры и пределов BMS, подтверждение солнечного происхождения энергии, совпадение мощности, аппаратная граница SOC не ниже цели и проверенная возможность возврата. SEM проверяет режим и останавливает разряд при истечении окна, потере подтверждения или перезапуске. Включение модели не программирует аппаратный таймер. Проверьте соответствие выбранных сцен устройству. При отсутствии подтверждения действуют защитные ограничения.
 
@@ -16,7 +33,7 @@
 
 В **Оптимизации** раскройте месячные сценарии и нажмите **Сравнить** в адаптивном расчёте. Лимит в этой форме действует только для сравнения. Все варианты начинают с одинакового SOC. Стоимость изменения запаса равна изменению энергии DC, умноженному на КПД разряда и более низкую цену покупки за вычетом износа с нижней границей ноль. Это приводит к общей оценке остатка до резерва и оставляет видимым фактический расчётный SOC. Итог включает стоимость энергии дома, покупку, продажу с Urban, плату за недобор, износ и расходы. Компонент Urban уже входит в продажу. Для сравнения по месяцам план пересматривается каждый день до конца выбранного месяца. Цена на ночь и утренняя продажа в отдельных строках являются вариантами расчёта.
 
-Обновите через HACS обе интеграции до Solar Yield Forecast 1.25.0 и Sungrow Energy Manager 4.8.0 и перезапустите Home Assistant. **ON** разрешает автоматические действия при проверенном плане. **OFF** возвращает сохранённые ручные режимы. Настройки тарифа, допустимого экспорта, мощности разряда и резерва сохраняются. При нулевом разрешённом экспорте или неподтверждённом точном восстановлении лимита зарядки новые команды модели заблокированы.
+Обновите обе интеграции через HACS до Solar Yield Forecast 1.25.1 и Sungrow Energy Manager 4.8.1. Перезапустите Home Assistant один раз и обновите страницу. Настройки опроса, пределы мощности, резерв, тарифы и ручные режимы сохраняются. Защита импорта работает независимо.
 
 **Сегодня** в Solar показывает состояние станции для администратора. В SEM блок **Управление по модели** расположен под текущими показаниями. Цель экспорта, допуск, задержка и шаг находятся вместе ниже.
 
@@ -28,6 +45,23 @@
 - В **Оптимизации** месячный сценарий действует только на модель. Выгода учитывает экономию на покупке, продажу с Urban, системный платёж за недобор, расходы, износ и изменение запаса. Расчётная выплата за экспорт равна продаже за вычетом системного платежа. Сверяйте итог со счётом. В сводке объединены совпадающие результаты, все 14 вариантов сохранены в рейтинге.
 
 ## English
+
+### How to check a pause
+
+Open **Today** in Solar or **Model Control** in SEM. “Daytime export awaits sunlight” describes the daytime target. A night decision can preserve charge, allow normal use or wait for the discount window. The supplier schedule determines discount hours. A lost connection or an expired decision clears confirmation.
+
+- **Startup.** SEM waits for a second physical sensor report at least one second after the first. It repeats this check after the sensor becomes unavailable. A restored state alone is insufficient.
+- **Unchanged value.** For known pairs SEM verifies both registry platforms and unique IDs, checks units and compares readings. For backup reserve the pair is `number.battery_reserved_soc_for_backup` and `sensor.battery_reserved_soc_for_backup`. The physical sensor’s `last_reported` determines freshness. A mismatch, invalid unit or missing source prevents confirmation.
+- **Waiting for a BMS reading.** Check the report times for both current limits below. The 90-second threshold also applies overnight. The displayed age is the last diagnostic sample. A new report allows SEM to recheck all conditions.
+
+- `sensor.bms_max_charging_current`
+- `sensor.bms_max_discharging_current`
+
+In darkness with no daytime offer, SEM can accept a separate night decision when forecast and readings are verified. Before the discount starts, the panel says “Outside discount hours”. Waiting for sunlight alone never authorizes export or a morning sale.
+
+**ON** permits verified automatic decisions. **OFF** restores manual preferences. Zero permitted export or an unverified exact charge-limit restore blocks model export control and morning sales. A separate night decision leaves the charge limit unchanged.
+
+If either BMS charge or discharge current limit is more than 90 seconds old, SEM pauses model control, including at night. With infrequent polling the pause can recur between reports.
 
 **Operation and safeguards** With ON, Solar selects whether export control runs and its temporary target. The saved target remains intact. Check the permitted limit in optimizer settings, meter bindings, scene actions and supplier schedule in SEM. The monthly comparison never issues commands.
 
@@ -42,12 +76,12 @@ Open **Today** for the next solar day. Demand uses complete meter hours from the
 Sungrow backup reserve and usable capacity determine the floor. Solar demand follows household use and available generation. With surplus, the default guide is 90%. Subtract 80% of expected recoverable excess after load, power limits and losses, respecting the floor. Pre-peak household use frees room naturally. Energy carries through midnight. A separate scenario estimates overflow up to full capacity. The guide has no effect on BMS limits.
 
 In **Optimization** open monthly scenarios and choose **Compare** under adaptive comparison. The limit here applies only to this simulation. Strategies share an opening SOC. Multiply the change in DC energy by discharge efficiency and the lower purchase tariff net of wear, floored at zero. This yields a common valuation down to reserve while showing the modeled closing SOC. Net includes avoided home purchases, imports, sales including Urban, shortfall fees, wear and expenses. Count Urban only once. Monthly replay replans daily up to the end of the selected month. Economic night selection and morning sales are scenarios only.
-Update both integrations through HACS to Solar Yield Forecast 1.25.0 and Sungrow Energy Manager 4.8.0 and restart Home Assistant. **ON** authorizes verified automatic decisions. **OFF** restores manual preferences. The tariff, approved export limit, discharge power and backup reserve are preserved. Zero permitted export or an unverified exact charge-limit restore blocks new model commands.
-Execution requires a confirmed limit in **Settings → Optimizer**, fresh telemetry, a full meter-derived load profile, matching schedules and a compatible SEM. Zero preserves previous control. IEC schedule values cannot establish permission. A power target gives no physical guarantee. Rolling targets respect SEM night mode. Each calculation compares feasible alternatives with the baseline, considering cycling and the switch threshold for close results. Actual savings may differ. SEM leaves a prior charge limit untouched if exact restoration is unverified.
+Update both integrations in HACS to Solar Yield Forecast 1.25.1 and Sungrow Energy Manager 4.8.1. Restart Home Assistant once and reload the page. Polling intervals, power limits, reserve, tariffs and manual settings stay unchanged. Import Control remains independent.
+Daytime export requires a confirmed limit in **Settings → Optimizer**, fresh telemetry, a full meter-derived load profile, matching schedules and a compatible SEM. Zero blocks model export and morning sales. IEC schedule values cannot establish permission. A power target gives no physical guarantee. Rolling targets respect SEM night mode. Each calculation compares feasible alternatives with the baseline, considering cycling and the switch threshold for close results. Actual savings may differ. SEM leaves a prior charge limit untouched if exact restoration is unverified.
 
 Solar's **Today** view is available to administrators. SEM places **Model Control** below the meter readings and keeps the export target, dead band, delay and step together.
 - With ON, daytime status and the confirmed night decision are separate.
-- **ON** authorizes control. **Paused** includes a reason. With compatible peers the last weather check must be less than one hour old. An offer lasts at most 30 minutes. Legacy peers retain the 30-minute weather cutoff. Its timestamp alone cannot explain the source failure. New morning sales are blocked while enabled, including during pauses.
+- **ON** authorizes control. **Paused** includes a reason. With compatible peers the last weather check must be less than one hour old. An offer lasts at most 30 minutes. Legacy peers retain the 30-minute weather cutoff. Its timestamp alone cannot explain the source failure. New morning sales require a verified morning plan and remain blocked during pauses.
 - The accepted plan, expiry and modeled benefit refer to the same calculation revision. A manual override, shutdown, incompatible peer or expired offer clears the verified plan. Legacy SEM can still report its own target without verifying the calculation.
 - The base target, effective target and measured export are distinct. Matching the HA charge limit to a command cannot establish hardware acknowledgement. SOC and backup reserve use separate entities. Hardware minimum SOC is separate.
 - For a 10–25,000 W charge limit with a 100 W step, SEM reads exactly 25,000 W without rounding. Intermediate readings must follow the grid starting at the minimum. With Model Control enabled, SEM skips the adjustment if it cannot restore the original limit on that grid.
@@ -55,6 +89,23 @@ Solar's **Today** view is available to administrators. SEM places **Model Contro
 - **Optimization** simulates one month. Modeled benefit includes avoided imports, sales with Urban, shortfall charge, expenses, wear and stored energy changes. Estimated export payout is sales less the shortfall charge. Check the bill for settlement. Matching results are grouped with all 14 rows retained in the full ranking.
 
 ## עברית
+
+### בדיקת סיבת ההשהיה
+
+פתחו את **היום** ב־Solar או את **בקרה לפי מודל** ב־SEM. ההודעה ״יצוא בשעות היום ממתין לשמש״ מתייחסת ליעד היום. החלטת הלילה יכולה לשמור על הטעינה, לאפשר שימוש רגיל או להמתין לתחילת ההנחה. שעות ההנחה נקבעות לפי לוח הספק. כשהחיבור מתנתק או תוקף ההחלטה פג, האישור מוסר.
+
+- **לאחר הפעלה.** SEM ממתין לדיווח שני מהחיישן הפיזי לפחות שנייה אחרי הראשון. אם החיישן לא היה זמין, הבדיקה חוזרת. מצב ששוחזר לבדו אינו מספיק.
+- **ערך קבוע.** בזוגות מוכרים SEM בודק ברישום של HA את הפלטפורמה והמזהה הייחודי של שתי הישויות, את היחידות ואת ההתאמה בין הקריאות. עבור העתודה הזוג הוא `number.battery_reserved_soc_for_backup` ו־`sensor.battery_reserved_soc_for_backup`. השדה `last_reported` של החיישן הפיזי קובע את עדכניות הדיווח. פער בערכים, יחידות שגויות או מקור לא זמין מונעים אישור.
+- **ממתינים לקריאת BMS.** בדקו את זמני הדיווח של שתי מגבלות הזרם שלהלן. הסף של 90 שניות חל גם בלילה. הזמן המוצג מתייחס לדגימת האבחון האחרונה. דיווח חדש מאפשר ל־SEM לבחון שוב את כל התנאים.
+
+- `sensor.bms_max_charging_current`
+- `sensor.bms_max_discharging_current`
+
+בשעות החשכה, כשאין הצעת יצוא ליום, SEM יכול לאשר החלטת לילה נפרדת לאחר אימות התחזית והקריאות. לפני תחילת ההנחה מוצג ״מחוץ לשעות ההנחה״. המתנה לשמש כשלעצמה אינה מתירה יצוא או מכירת בוקר.
+
+מצב **ON** מאפשר פעולות לפי תוכנית מאומתת. **OFF** מחזיר את המצבים הידניים. מגבלת יצוא מאושרת של אפס או היעדר אימות לשחזור מדויק של מגבלת הטעינה חוסמים בקרת יצוא ומכירות בוקר לפי המודל. החלטת לילה נפרדת משאירה את מגבלת הטעינה ללא שינוי.
+
+אם חלפו יותר מ־90 שניות מהדיווח על אחת ממגבלות זרם הטעינה או הפריקה של ה־BMS, בקרת המודל ב־SEM מושהית גם בלילה. בדגימה בתדירות נמוכה ההשהיה עשויה לחזור בין דיווחים.
 
 **פעולה והגנות** במצב ON המודל בוחר אם להפעיל בקרת יצוא ומה היעד הזמני. היעד הידני נשמר. יש לבדוק את המגבלה המאושרת בהגדרות המיטוב, שיוך המונים, פעולות הסצנות ולוח ההנחה של הספק ב־SEM. השוואה חודשית אינה מפעילה פקודות.
 
@@ -68,13 +119,13 @@ Solar's **Today** view is available to administrators. SEM places **Model Contro
 
 רזרבת הגיבוי של Sungrow והקיבולת השימושית קובעות את הגבול התחתון. הצורך בטעינה תלוי בצריכת הבית ובייצור הזמין. כשיש עודף, יעד ברירת המחדל הוא 90%. מפחיתים ממנו 80% מהעודף שניתן לאגור לאחר צריכה, מגבלות הספק והפסדים, תוך שמירה על הרזרבה. הצריכה לפני השיא מפנה מקום. היתרה עוברת את חצות. תרחיש נפרד מעריך קליטת עודף עד לקיבולת מלאה. היעד אינו משנה את מגבלות מערכת ניהול הסוללה.
 
-עדכנו דרך HACS לגרסאות Solar Yield Forecast 1.25.0 ו־Sungrow Energy Manager 4.8.0 והפעילו מחדש את Home Assistant. מצב **ON** מתיר החלטות אוטומטיות מאומתות. **OFF** מחזיר את המצבים הידניים השמורים. התעריף, מגבלת היצוא, הספק הפריקה והעתודה נשמרים. מגבלת יצוא מאושרת אפס או שחזור לא מאומת של מגבלת הטעינה חוסמים פקודות חדשות מהמודל.
+עדכנו דרך HACS את Solar Yield Forecast לגרסה 1.25.1 ואת Sungrow Energy Manager לגרסה 4.8.1. הפעילו מחדש את Home Assistant פעם אחת ורעננו את הדף. מרווחי הדגימה, מגבלות ההספק, העתודה, התעריפים וההגדרות הידניות נשמרים. בקרת היבוא נשארת עצמאית.
 
-לביצוע נדרשים גבול מאושר בהגדרות המיטוב, מדידות עדכניות, פרופיל צריכה שעתי מלא מהמונים, לוח זמנים תואם וגרסת SEM מתאימה. ערך אפס משאיר את הבקרה הקיימת. מכסת היצוא אינה אישור להספק החיבור. יעד הספק אינו מבטיח מגבלה פיזית. הבקרה מכבדת את מצב הלילה של SEM. בכל חישוב נבדקת הכדאיות מול הבסיס בהתחשב בבלאי ובסף המעבר. החיסכון בפועל עשוי להשתנות. אם אין ודאות שניתן לשחזר במדויק את מגבלת הטעינה, SEM משאיר אותה ללא שינוי.
+ליצוא לפי המודל נדרשים גבול מאושר בהגדרות המיטוב, מדידות עדכניות, פרופיל צריכה שעתי מלא מהמונים, לוח זמנים תואם וגרסת SEM מתאימה. ערך אפס חוסם יצוא ומכירת בוקר לפי המודל. מכסת היצוא אינה אישור להספק החיבור. יעד הספק אינו מבטיח מגבלה פיזית. הבקרה מכבדת את מצב הלילה של SEM. בכל חישוב נבדקת הכדאיות מול הבסיס בהתחשב בבלאי ובסף המעבר. החיסכון בפועל עשוי להשתנות. אם אין ודאות שניתן לשחזר במדויק את מגבלת הטעינה, SEM משאיר אותה ללא שינוי.
 
 - במצב ON מצב יעד היום והחלטת הלילה מוצגים בנפרד.
 
-- **ON** מאפשר בקרה. במצב **השהיה** מוצגת הסיבה. בשתי גרסאות תואמות נדרשת בדיקת מזג אוויר לפני פחות משעה. הצעה תקפה עד 30 דקות. בגרסה ישנה נשמר סף של 30 דקות גם למזג האוויר. חותמת הזמן לבדה אינה מסבירה את תקלת המקור. הפעלות חדשות למכירת בוקר חסומות גם בהשהיה כל עוד הבקרה מופעלת.
+- **ON** מאפשר בקרה. במצב **השהיה** מוצגת הסיבה. בשתי גרסאות תואמות נדרשת בדיקת מזג אוויר לפני פחות משעה. הצעה תקפה עד 30 דקות. בגרסה ישנה נשמר סף של 30 דקות גם למזג האוויר. חותמת הזמן לבדה אינה מסבירה את תקלת המקור. מכירת בוקר חדשה מחייבת תוכנית מאומתת וחסומה בזמן השהיה.
 - אישור התוכנית ב־SEM, זמן התפוגה והתועלת המשוערת מתייחסים לאותה גרסת חישוב. שינוי ידני, כיבוי, גרסאות לא תואמות או פקיעת התוקף מסתירים את התוכנית המאומתת. גרסה קודמת של SEM עשויה להציג יעד ללא אימות התוכנית.
 - יעד הבסיס, היעד הפעיל והיצוא הנמדד עשויים להיות שונים. התאמה בין מגבלת הטעינה ב־HA לפקודה אינה אישור כתיבה לממיר. מצב הטעינה ורזרבת הגיבוי נקראים מישויות שונות. סף הטעינה המזערי של הממיר נפרד מהרזרבה.
 - במגבלת טעינה של 10 עד 25,000 ואט בצעדים של 100 ואט, SEM מקבל קריאה של 25,000 ואט ללא עיגול. ערכי ביניים חייבים להתאים לצעדים החל מערך המינימום. כשהבקרה לפי מודל מופעלת, SEM מדלג על השינוי אם אי אפשר לשחזר את המגבלה המקורית בצעדים אלה.
@@ -104,7 +155,7 @@ node tests/test_frontend_switches.cjs
 
 ## Open-Meteo · RU
 
-При часовом запросе Solar и SEM могут удерживать только уже принятый план до окончания его срока и максимум 30 секунд после границы часа. Новых команд в это время нет. Ошибка проверки или потеря телеметрии прекращает удержание. При включённом управлении по модели SEM читает точный максимум зарядки. Если лимит лежит вне сетки шага и его точное восстановление не подтверждено, SEM оставляет лимит без изменений, показывает паузу и сохраняет штатную цель в настройках.
+При часовом запросе Solar и SEM могут удерживать только уже принятый план до окончания его срока и максимум 30 секунд после границы часа. Новых команд в это время нет. Ошибка проверки или потеря телеметрии прекращает удержание. При включённом управлении по модели SEM читает точный максимум зарядки. Если лимит лежит вне сетки шага и его точное восстановление не подтверждено, SEM оставляет лимит без изменений, приостанавливает изменение цели экспорта и сохраняет штатную цель в настройках.
 
 Счётчики и локальный пересчёт каждые пять минут не сдвигают часовую проверку. В 20:00 по местному времени Solar запрашивает данные для вечернего снимка. После сбоев повторяет через 5, 10, 20, 40 и далее 60 минут с учётом более долгого Retry-After. Время успешной проверки, получения полного ответа, изменения содержимого и локального пересчёта доступны отдельно в диагностике. При наличии валидаторов HTTP проверка может вернуть 304. Иначе Solar сверяет весь ответ. Полная сверка обязательна при смене даты и после шести часов.
 
@@ -112,7 +163,7 @@ node tests/test_frontend_switches.cjs
 
 ## Open-Meteo · EN
 
-During an hourly request, Solar and SEM may retain an already accepted plan until its original expiry, for at most 30 seconds past the hour. No new control commands are issued during this hold. Failed checks or missing telemetry end the hold. With Model Control on, SEM reads an exact charge maximum. If the limit falls outside the step grid and exact restoration is unverified, SEM leaves the limit unchanged, shows a pause and preserves the configured base target.
+During an hourly request, Solar and SEM may retain an already accepted plan until its original expiry, for at most 30 seconds past the hour. No new control commands are issued during this hold. Failed checks or missing telemetry end the hold. With Model Control on, SEM reads an exact charge maximum. If the limit falls outside the step grid and exact restoration is unverified, SEM leaves the limit unchanged, pauses model export adjustments and preserves the configured base target.
 
 Meter events and the five-minute local calculation leave hourly checks intact. Solar schedules an evening check at 20:00 local time. Failures back off for 5, 10, 20, 40, then 60 minutes or longer if Retry-After requires it. Diagnostics distinguish successful validation, full retrieval, changed content and local calculation. HTTP validators enable 304 responses. Otherwise Solar compares the full response, also required on date rollover and after six hours.
 
@@ -120,7 +171,7 @@ A failed primary check allows conservative operation for less than three hours s
 
 ## Open-Meteo · HE
 
-בבדיקה השעתית ניתן לשמור רק תוכנית שכבר אושרה, עד תום התוקף המקורי ולכל היותר 30 שניות מעבר לשעה. בזמן ההמתנה אין פקודות חדשות. כשל בבדיקה או אובדן נתונים מפסיקים את ההמתנה. בבקרה לפי מודל SEM קורא את ערך הטעינה המרבי המדויק. אם הערך חורג ממדרגות הכוונון ואין אישור לשחזור מדויק, SEM שומר את המגבלה ללא שינוי, מציג השהיה ושומר את יעד הבסיס בהגדרות.
+בבדיקה השעתית ניתן לשמור רק תוכנית שכבר אושרה, עד תום התוקף המקורי ולכל היותר 30 שניות מעבר לשעה. בזמן ההמתנה אין פקודות חדשות. כשל בבדיקה או אובדן נתונים מפסיקים את ההמתנה. בבקרה לפי מודל SEM קורא את ערך הטעינה המרבי המדויק. אם הערך חורג ממדרגות הכוונון ואין אישור לשחזור מדויק, SEM שומר את המגבלה ללא שינוי, משהה את בקרת היצוא לפי המודל ושומר את יעד הבסיס בהגדרות.
 
 עדכוני המונים והחישוב המקומי כל חמש דקות אינם דוחים את הבדיקה השעתית. הבדיקה בערב מתוזמנת לשעה 20:00 המקומית. אחרי כשל מנסים שוב אחרי 5, 10, 20, 40 ואז 60 דקות, או מאוחר יותר לפי Retry-After. האבחון מפריד בין בדיקה מוצלחת, קבלת נתונים מלאים, שינוי בתוכן וחישוב מקומי. אם השרת מאפשר אימות HTTP תיתכן תשובת 304. אחרת מתבצעת השוואה מלאה, וכן בחילוף התאריך ואחרי שש שעות.
 

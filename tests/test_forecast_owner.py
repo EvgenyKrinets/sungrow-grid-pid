@@ -9,7 +9,9 @@ import test_model_control as fixtures
 
 
 def install_readings(t):
+    from sungrow_grid_pid.telemetry import IDs
     values={
+        "sensor.export_power_raw":(0,"W"),
         "sensor.export_power":(0,"W"), "sensor.import_power":(0,"W"),
         "sensor.battery_temperature":(23,"°C"),"sensor.battery_voltage":(500,"V"),
         "sensor.bms_max_charging_current":(65,"A"),"sensor.bms_max_discharging_current":(54,"A"),
@@ -24,6 +26,11 @@ def install_readings(t):
     for key,(val,unit) in values.items():
         t.states[key]=SimpleNamespace(state=str(val),attributes={"unit_of_measurement":unit},last_reported=t.now)
     t.states["number.battery_max_discharge_power"].attributes.update(min=10,max=25000,step=100)
+    t.m._telemetry.registry=SimpleNamespace(async_get=lambda key:SimpleNamespace(
+        platform=IDs[key][0],unique_id=IDs[key][1],disabled_by=None) if key in IDs else None)
+    for state in t.states.values():
+        state.last_reported=t.now-timedelta(seconds=5)
+    t.m._telemetry.observe()
     for state in t.states.values():
         state.last_reported=t.now
     saved=t.m.setting
@@ -67,6 +74,8 @@ class TestForecastOwner(IsolatedAsyncioTestCase):
     def change(self, **values):
         for key,value in values.items():
             self.t.states[key].state=str(value)
+            if key in ("sensor.import_power","sensor.export_power"):
+                self.t.states["sensor.export_power_raw"].state=str(-value if key=="sensor.import_power" else value)
 
     def limit(self, n):
         self.change(**{"sensor.battery_max_discharge_power":n,"number.battery_max_discharge_power":n})

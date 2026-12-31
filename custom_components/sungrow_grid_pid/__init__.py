@@ -6,6 +6,7 @@ import logging
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.const import EVENT_STATE_CHANGED
+from homeassistant.helpers import entity_registry as er
 
 from .const import DOMAIN
 from .frontend import async_register_frontend
@@ -56,6 +57,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     _LOGGER.info("Sungrow Grid PID automation: %s; restart required: %s", result, restart_needed)
     manager, unsub = await setup_manager(hass, entry)
+    manager._telemetry.registry = er.async_get(hass)
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = manager
     entry.async_on_unload(unsub)
     await hass.config_entries.async_forward_entry_setups(entry, ["sensor", "number", "switch", "time"])

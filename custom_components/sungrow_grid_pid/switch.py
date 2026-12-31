@@ -133,6 +133,8 @@ class ModelSwitch(SwitchEntity):
         running = (manager.effective_grid and manager._ready and not manager.forced
                    and not manager._resume_scene_pending and not manager._model_cancel
                    and manager.model_status not in ("restoring", "error", "waiting")
+                   and (not manager.model_enabled or manager.model_status == "active"
+                        or (not manager.paired_master and manager._model_source() is not None))
                    and manager.status.startswith("Grid Target:"))
         evidence = None
         try:

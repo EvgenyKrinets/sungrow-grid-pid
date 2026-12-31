@@ -21,37 +21,55 @@ A Home Assistant integration for **stable solar export**, **grid import control*
 
 ---
 
-## Sungrow Energy Manager 4.8.0
+## Sungrow Energy Manager 4.8.1
 
 [Что нового · Release notes · מה חדש](RELEASE_NOTES.md)
 
 ### Русский
 
+В SEM видны датчик, причина паузы и, при устаревших данных, возраст показания и допустимый предел. Подтверждённое ночное решение отображается отдельно от ожидания дневного экспорта. В темноте без дневного предложения SEM может отдельно принять ночное решение, если прогноз и показания подтверждены. До начала скидки панель показывает «Вне часов скидки». Само ожидание солнца не разрешает экспорт или утреннюю продажу.
+
+Для известных пар Sungrow SEM сверяет значение шаблона с физическим датчиком Modbus. Если они совпадают, свежесть определяет время отчёта датчика, даже когда значение не менялось. После запуска требуется повторное подтверждение. Если хотя бы одно из показаний предельного тока зарядки или разряда BMS старше 90 секунд, SEM приостанавливает управление по модели, в том числе ночью. При редком опросе пауза может повторяться между отчётами.
+
 В SEM вместо второго тумблера видны владелец, подтверждённые решения и сохранённые ручные режимы. Управление включается администратором в **Solar → Оптимизация**. Экспорт, ночь и утро принимают решения Solar. Переключатель импорта, допуски и задержки остаются ручными.
 
-Обновите через HACS обе интеграции до Solar Yield Forecast 1.25.0 и Sungrow Energy Manager 4.8.0 и перезапустите Home Assistant. **ON** разрешает автоматические действия при проверенном плане. **OFF** возвращает сохранённые ручные режимы. Настройки тарифа, допустимого экспорта, мощности разряда и резерва сохраняются. При нулевом разрешённом экспорте или неподтверждённом точном восстановлении лимита зарядки новые команды модели заблокированы.
+Обновите обе интеграции через HACS до Solar Yield Forecast 1.25.1 и Sungrow Energy Manager 4.8.1. Перезапустите Home Assistant один раз и обновите страницу. Настройки опроса, пределы мощности, резерв, тарифы и ручные режимы сохраняются. Защита импорта работает независимо.
 
-Для совместной работы обновите Solar Yield Forecast до 1.25.0 и Sungrow Energy Manager до 4.8.0. Если источник недоступен, при полном покрытии и свежих показаниях доступна только базовая цель, без новых продаж и принудительных разрядов по прогнозу. Через три часа с успешной проверки прогнозное управление приостанавливается. Со старой версией сохраняется 30-минутное ограничение.
+**ON** разрешает действия по проверенному плану. **OFF** возвращает ручные режимы. Нулевой разрешённый экспорт или отсутствие подтверждения точного восстановления лимита зарядки блокируют управление экспортом и утреннюю продажу по модели. Отдельное ночное решение не меняет лимит зарядки.
+
+Если источник недоступен, при полном покрытии и свежих показаниях доступна только базовая цель, без новых продаж и принудительных разрядов по прогнозу. Через три часа с успешной проверки прогнозное управление приостанавливается. Со старой версией сохраняется 30-минутное ограничение.
 
 **Лимит зарядки.** SEM принимает точный максимум без округления. При включённом управлении по модели SEM пропустит изменение, если исходный лимит нельзя восстановить с заданным шагом.
 
 ### English
 
+SEM identifies the sensor and the reason for a pause. For stale readings it shows the reported age and threshold. A verified night decision is shown separately while daytime export waits for sunlight. In darkness with no daytime offer, SEM can accept a separate night decision when forecast and readings are verified. Before the discount starts, the panel says “Outside discount hours”. Waiting for sunlight alone never authorizes export or a morning sale.
+
+For recognized Sungrow pairs, SEM compares the template with the physical Modbus sensor. When they agree, the sensor report determines freshness even if the value stayed constant. After startup SEM waits for a second report. If either BMS charge or discharge current limit is more than 90 seconds old, SEM pauses model control, including at night. With infrequent polling the pause can recur between reports.
+
 SEM displays ownership, confirmed decisions and saved manual modes. The administrator switch lives in **Solar → Optimization**. Solar supplies export, night and morning decisions. The import switch, dead bands, delays and protections stay independent.
 
-Update both integrations through HACS to Solar Yield Forecast 1.25.0 and Sungrow Energy Manager 4.8.0 and restart Home Assistant. **ON** authorizes verified automatic decisions. **OFF** restores manual preferences. The tariff, approved export limit, discharge power and backup reserve are preserved. Zero permitted export or an unverified exact charge-limit restore blocks new model commands.
+Update both integrations in HACS to Solar Yield Forecast 1.25.1 and Sungrow Energy Manager 4.8.1. Restart Home Assistant once and reload the page. Polling intervals, power limits, reserve, tariffs and manual settings stay unchanged. Import Control remains independent.
 
-Pair Solar Yield Forecast 1.25.0 with Sungrow Energy Manager 4.8.0. During an outage only the base target is available with complete coverage and fresh readings. No new forecast sales or forced discharges are allowed. Forecast control pauses three hours after the last successful check. Older peers retain the 30-minute cutoff.
+**ON** permits verified automatic decisions. **OFF** restores manual preferences. Zero permitted export or an unverified exact charge-limit restore blocks model export control and morning sales. A separate night decision leaves the charge limit unchanged.
+
+During an outage only the base target is available with complete coverage and fresh readings. No new forecast sales or forced discharges are allowed. Forecast control pauses three hours after the last successful check. Older peers retain the 30-minute cutoff.
 
 **Charge limit.** SEM reads the exact maximum without rounding. With Model Control on, it skips adjustments if the original limit cannot be restored using the configured step.
 
 ### עברית
 
+SEM מציג את החיישן ואת סיבת ההשהיה. כשקריאה מתיישנת, מוצגים הזמן שחלף מהדיווח והסף המותר. החלטת לילה מאומתת מוצגת בנפרד בזמן שהיצוא בשעות היום ממתין לשמש. בשעות החשכה, כשאין הצעת יצוא ליום, SEM יכול לאשר החלטת לילה נפרדת לאחר אימות התחזית והקריאות. לפני תחילת ההנחה מוצג ״מחוץ לשעות ההנחה״. המתנה לשמש כשלעצמה אינה מתירה יצוא או מכירת בוקר.
+
+בזוגות מוכרים של Sungrow משווה SEM את ערך התבנית לקריאת חיישן Modbus הפיזי. אם הערכים תואמים, זמן הדיווח של החיישן קובע את עדכניות הנתון גם כשהערך קבוע. לאחר ההפעלה SEM ממתין לדיווח שני. אם חלפו יותר מ־90 שניות מהדיווח על אחת ממגבלות זרם הטעינה או הפריקה של ה־BMS, בקרת המודל ב־SEM מושהית גם בלילה. בדגימה בתדירות נמוכה ההשהיה עשויה לחזור בין דיווחים.
+
 ב־SEM מוצגים הגורם השולט, החלטות מאומתות והמצבים הידניים השמורים. מתג המנהל נמצא במסך **Solar ← מיטוב**. המודל מספק החלטות ליצוא, ללילה ולבוקר. מתג היבוא, טווחי הסטייה, ההשהיות וההגנות נשארים ידניים.
 
-עדכנו דרך HACS לגרסאות Solar Yield Forecast 1.25.0 ו־Sungrow Energy Manager 4.8.0 והפעילו מחדש את Home Assistant. מצב **ON** מתיר החלטות אוטומטיות מאומתות. **OFF** מחזיר את המצבים הידניים השמורים. התעריף, מגבלת היצוא, הספק הפריקה והעתודה נשמרים. מגבלת יצוא מאושרת אפס או שחזור לא מאומת של מגבלת הטעינה חוסמים פקודות חדשות מהמודל.
+עדכנו דרך HACS את Solar Yield Forecast לגרסה 1.25.1 ואת Sungrow Energy Manager לגרסה 4.8.1. הפעילו מחדש את Home Assistant פעם אחת ורעננו את הדף. מרווחי הדגימה, מגבלות ההספק, העתודה, התעריפים וההגדרות הידניות נשמרים. בקרת היבוא נשארת עצמאית.
 
-יש לעדכן יחד את Solar Yield Forecast לגרסה 1.25.0 ואת Sungrow Energy Manager לגרסה 4.8.0. בכשל של השירות ניתן להשתמש רק ביעד הבסיס עם כיסוי מלא וקריאות עדכניות, ללא מכירות חדשות או פריקות כפויות לפי התחזית. בקרת התחזית מושהית שלוש שעות אחרי הבדיקה המוצלחת האחרונה. בגרסאות ישנות נשמרת מגבלת 30 הדקות.
+מצב **ON** מאפשר פעולות לפי תוכנית מאומתת. **OFF** מחזיר את המצבים הידניים. מגבלת יצוא מאושרת של אפס או היעדר אימות לשחזור מדויק של מגבלת הטעינה חוסמים בקרת יצוא ומכירות בוקר לפי המודל. החלטת לילה נפרדת משאירה את מגבלת הטעינה ללא שינוי.
+
+בכשל של השירות ניתן להשתמש רק ביעד הבסיס עם כיסוי מלא וקריאות עדכניות, ללא מכירות חדשות או פריקות כפויות לפי התחזית. בקרת התחזית מושהית שלוש שעות אחרי הבדיקה המוצלחת האחרונה. בגרסאות ישנות נשמרת מגבלת 30 הדקות.
 
 **מגבלת טעינה.** SEM מקבל את המקסימום המדויק ללא עיגול. כשהבקרה לפי מודל פועלת, שינוי יידחה אם לא ניתן לשחזר את המגבלה המקורית בצעד שנקבע.
 
@@ -94,12 +112,14 @@ In a matched pair, the SEM switch entity provides state and emergency OFF. Only 
 | Attribute | Meaning |
 |---|---|
 | `sem_model_control` | True identifies the model switch even if it was renamed. The card disables control if it cannot identify exactly one matching switch. |
-| `model_status` | `off`, `waiting`, `active`, `paused`, `restoring` or `error`. The switch reports permission to use a plan. Only `active` indicates use of a current plan. |
+| `model_status` | `off`, `waiting`, `active`, `paused`, `restoring` or `error`. The switch reports permission to use a plan. Only `active` confirms a daytime target. With `reason=night`, check the night decision independently. |
 | `target_w` | Current model target in W. It may match the saved `number.sem_export_target`. |
 | `reason` | Status or pause reason. The card translates it into English, Russian or Hebrew. |
 | `expires_at` | Unix timestamp in seconds when this plan needs renewal. |
 | `gain` | Estimated difference in ₪ from today's choice versus the saved target over a forecast horizon of up to three days. Zero when the plan retains the base target. |
 | `display.dispatch` | Owner, manual settings, temporary decisions, window, expiry and readback status. |
+| `display.dispatch.night_verified` | SEM accepted a night decision. Check `night_until` against the current Unix time in seconds and verify weather freshness. A null `night_window` means the discount window is closed. |
+| `display.dispatch.telemetry_issue` | Identifies the affected reading. `telemetry_problem` describes the fault. `telemetry_age` and `telemetry_limit` give the sampled age and threshold in seconds when available. |
 
 ## Features
 

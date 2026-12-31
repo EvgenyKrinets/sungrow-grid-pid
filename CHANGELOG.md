@@ -2,6 +2,14 @@
 
 The latest stable release is documented in [GitHub Releases](https://github.com/EvgenyKrinets/sungrow-grid-pid/releases). This project retains the historical domain `sungrow_grid_pid` for upgrade compatibility.
 
+## v4.8.1 — Physical sensor evidence and night decisions
+
+**Русский** В SEM видны датчик, причина паузы и, при устаревших данных, возраст показания и допустимый предел. Подтверждённое ночное решение отображается отдельно от ожидания дневного экспорта. Если хотя бы одно из показаний предельного тока зарядки или разряда BMS старше 90 секунд, SEM приостанавливает управление по модели, в том числе ночью. При редком опросе пауза может повторяться между отчётами.
+
+**English** SEM identifies the sensor and the reason for a pause. For stale readings it shows the reported age and threshold. A verified night decision is shown separately while daytime export waits for sunlight. If either BMS charge or discharge current limit is more than 90 seconds old, SEM pauses model control, including at night. With infrequent polling the pause can recur between reports.
+
+**עברית** SEM מציג את החיישן ואת סיבת ההשהיה. כשקריאה מתיישנת, מוצגים הזמן שחלף מהדיווח והסף המותר. החלטת לילה מאומתת מוצגת בנפרד בזמן שהיצוא בשעות היום ממתין לשמש. אם חלפו יותר מ־90 שניות מהדיווח על אחת ממגבלות זרם הטעינה או הפריקה של ה־BMS, בקרת המודל ב־SEM מושהית גם בלילה. בדגימה בתדירות נמוכה ההשהיה עשויה לחזור בין דיווחים.
+
 ## v4.8.0 — One Forecast control
 
 - Display saved manual modes separately from Solar decisions. Preserve independent Import Control.
@@ -174,4 +182,3 @@ Keep your existing entry. After updating via HACS, restart Home Assistant, refre
 - Existing installations are upgraded in place. For the first upgrade from older versions, SEM attempts to migrate the last saved native switch states; thereafter it stores the intended ON/OFF values independently.
 - **After upgrading from v4.0.4 or earlier, verify the two switches once.** If their previous ON states were not saved by Home Assistant, turn them on once. Future restarts will remember them.
 - Normal battery and inverter protections remain authoritative. Reissuing a scene or service command does not confirm the physical inverter mode; monitor it during the first reboot test.
-
