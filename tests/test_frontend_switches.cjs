@@ -156,6 +156,18 @@ async function run(engine, executablePath, device) {
       await update("on",{model_status:"paused",reason:"weather",target_w:null,
         display:{...display,solar:{version:1,accepted:false,weather:"age",updated:Date.now()/1000-3700}}});
       assert.match(await page.locator("[data-model-weather]").textContent(),/30/);
+      await update("on",{expires_at:Date.now()/1000+20,
+        display:{...display,solar:{version:1,weather_contract:2,accepted:true,weather:"checking",updated:Date.now()/1000-3603}}});
+      assert.match(await target.textContent(),/12.500/);
+      assert.match(await page.locator("[data-model-weather]").textContent(),
+        {ru:/Проверяем погоду/,en:/Checking weather/,he:/בדיקת מזג אוויר/}[lang]);
+      await update("on",{model_status:"paused",reason:"night",target_w:null,
+        display:{...display,restore_blocked:true,running:false}});
+      assert.match(await status.textContent(),{ru:/точное восстановление/,en:/exact restore/,he:/שחזור מדויק/}[lang]);
+      await update("on",{model_status:"paused",reason:"cached",target_w:null,
+        display:{...display,solar:{version:1,weather_contract:2,accepted:false,weather:"cached",updated:Date.now()/1000-3700}}});
+      assert.match(await page.locator("[data-model-weather]").textContent(),
+        {ru:/Сохранённый прогноз/,en:/Cached forecast/,he:/תחזית שמורה/}[lang]);
       assert.match(await page.locator("[data-model-values]").textContent(),/10.000 W.*10.000 W/);
       assert.equal(await page.locator("[data-model-gain]").textContent(),"");
       await page.setViewportSize(size);

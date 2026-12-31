@@ -55,6 +55,77 @@ class ModelControlTests(unittest.IsolatedAsyncioTestCase):
     def values(self):
         return [data["value"] for domain, _, data in self.calls if domain == "number"]
 
+    async def test_hourly_peer_never_extends_plan_or_accepts_an_older_contract(self):
+        self.planner.weather_contract = 2
+        await self.m.set_model(True)
+        self.assertEqual(self.m._model_input()[0], "invalid_plan")
+        now = self.now.timestamp()
+        self.plan.update(version=2, mode="fresh", checked_at=now-3540, expires_at=now+60)
+        self.assertEqual(self.m._model_input()[0], "active")
+        for change in (dict(checked_at=now+1), dict(checked_at=now-3600),
+                       dict(checked_at=float("nan")), dict(expires_at=now+61),
+                       dict(checked_at=now, expires_at=now+1801), dict(mode="cached")):
+            with patch.dict(self.plan, change):
+                self.assertEqual(self.m._model_input()[0], "invalid_plan")
+        for version in (1, 3, True):
+            self.planner.weather_contract = version
+            self.assertEqual(self.m._model_input()[0], "invalid_plan")
+        self.assertFalse(self.calls)
+
+    async def test_pending_hour_retains_only_same_lease_and_freezes_pid(self):
+        self.planner.weather_contract, self.planner.weather_hold_seconds = 2, 30
+        stamp = self.now.timestamp()
+        self.plan.update(version=2, mode="fresh", revision="a" * 32,
+                         checked_at=stamp-3599, expires_at=stamp+31)
+        self.m.params["delay"] = 10
+        await self.activate()
+        self.assertEqual(self.m.model_status, "active")
+        self.now += timedelta(seconds=1)
+        self.assertEqual(self.m._model_input()[0], "invalid_plan")
+        self.plan["mode"] = "checking"
+        for change in (dict(revision="b" * 32), dict(expires_at=stamp+30),
+                       dict(gain=.5), dict(target_w=2000), dict(issued_at=stamp+1)):
+            with patch.dict(self.plan, change):
+                self.assertEqual(self.m._model_input()[0], "invalid_plan")
+        for name, age in (("sensor.export", 31), ("sensor.soc", 601),
+                          ("number.reserve", 601), ("number.charge", 601)):
+            with patch.object(self.states[name], "last_reported", self.now-timedelta(seconds=age)):
+                self.assertEqual(self.m._model_input()[0], "telemetry")
+        for i in (1, 15, 30):
+            self.now = datetime.fromtimestamp(stamp+i, timezone.utc)
+            await self.m.tick(None)
+            self.assertEqual(self.m.model_status, "active")
+            self.assertEqual(self.m.model_expires_at, stamp+31)
+            self.assertIsNone(self.m.started)
+            self.assertFalse(self.calls)
+        self.now += timedelta(seconds=1)
+        await self.m.tick(None)
+        self.assertIsNone(self.m.model_target_w)
+        self.assertFalse(self.calls)
+
+    async def test_cache_releases_active_target_cannot_command_and_requires_live_readings(self):
+        await self.activate()
+        self.assertTrue(self.m._model_journal)
+        self.planner.weather_contract = 2
+        now = self.now.timestamp()
+        self.plan = dict(version=2, source="syf", mode="cached", checked_at=now-10740,
+                         valid_until=now+60, date=self.now.date().isoformat(),
+                         reserve_pct=20, baseline_w=10000)
+        await self.m.tick(None)
+        self.assertIsNone(self.m._model_journal)
+        self.assertIsNone(self.m.model_target_w)
+        self.assertEqual(self.m._model_input(), ("cached", None))
+        before = list(self.calls)
+        for name, age in [("sensor.export", 31), ("number.charge", 601),
+                          ("number.reserve", 601), ("sensor.soc", 601)]:
+            with patch.object(self.states[name], "last_reported", self.now-timedelta(seconds=age)):
+                self.assertEqual(self.m._model_input()[0], "telemetry")
+        for change in (dict(checked_at=now-10800), dict(valid_until=now+61), dict(target_w=0),
+                       dict(baseline_w=0), dict(sell=True), dict(gain=1), dict(valid_until=now)):
+            with patch.dict(self.plan, change):
+                self.assertEqual(self.m._model_input()[0], "invalid_plan")
+        self.assertEqual(self.calls, before)
+
     async def test_default_off_does_not_consult_syf(self):
         self.assertEqual((self.m.model_enabled, self.m.model_status), (False, "off"))
         await self.m.tick(None)
@@ -80,6 +151,7 @@ class ModelControlTests(unittest.IsolatedAsyncioTestCase):
         attributes = switch.extra_state_attributes
         display = attributes.pop("display")
         self.assertEqual(display, {
+            "restore_blocked": False,
             "revision": None, "charge_readback": True,
             "version": 1, "base_w": 10000, "grid": True, "running": True, "solar": None,
             "soc": "sensor.soc", "reserve": "number.reserve", "export": "sensor.export",
@@ -203,7 +275,7 @@ class ModelControlTests(unittest.IsolatedAsyncioTestCase):
                 charge.state = str(value)
                 self.assertEqual(self.m._model_charge(), value)
                 self.assertEqual(charge.state, str(value))
-        for value in (9.9999, 11, 1000, 24999.9999, 25000.0001, 25010,
+        for value in (9.9999, 11, 1000, 24999, 24999.9999, 25000.0001, 25010,
                       "nan", "inf", "-inf", "unavailable", "unknown", None):
             with self.subTest(value=value):
                 charge.state = value if value is None else str(value)
@@ -233,10 +305,13 @@ class ModelControlTests(unittest.IsolatedAsyncioTestCase):
         await self.activate()
         switch = switch_module.ModelSwitch(self.m)
         attrs = switch.extra_state_attributes
-        self.assertEqual((attrs["model_status"], attrs["target_w"]), ("active", 0))
-        self.assertEqual(attrs["display"]["revision"], self.plan["revision"])
+        self.assertEqual(self.m._model_input()[0], "active")  # readback is valid
+        self.assertEqual((attrs["model_status"], attrs["target_w"]), ("paused", None))
+        self.assertEqual(attrs["reason"], "restore_unverified")
+        self.assertTrue(attrs["display"]["restore_blocked"])
+        self.assertFalse(attrs["display"]["running"])
+        self.assertIsNone(attrs["display"]["revision"])
         self.assertIsNone(attrs["display"]["charge_readback"])
-        self.assertEqual(self.m.status, "Grid Target: charge at maximum")
         for entity, age in (("sensor.export", 30), ("sensor.soc", 600)):
             with self.subTest(entity=entity), patch.object(
                     self.states[entity], "last_reported", self.now - timedelta(seconds=age)):
@@ -280,7 +355,11 @@ class ModelControlTests(unittest.IsolatedAsyncioTestCase):
         charge = self.maximum_limit()
         self.plan["target_w"] = 15000
         await self.activate()
-        self.assertEqual(self.m.model_reason, "write_failed")
+        for _ in range(3):
+            await self.m.tick(None)
+            self.assertEqual(self.m.model_reason, "restore_unverified")
+            self.assertIsNone(self.m.started)
+            self.assertTrue(self.m.restore_blocked)
         self.assertIsNone(self.m._model_journal)
         self.assertIsNone(self.hass.persisted[STORE_KEY]["model_journal"])
         self.plan = None
@@ -289,6 +368,21 @@ class ModelControlTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.m.model_reason, "weather")
         self.assertFalse(self.calls)
         self.assertEqual(charge.state, "25000")
+
+    async def test_unverified_prior_never_arms_baseline_countdown(self):
+        charge = self.maximum_limit()
+        self.plan["target_w"] = self.plan["baseline_w"]
+        await self.activate()
+        for reason in ("weather", "night", "battery"):
+            self.planner.control_reason, self.plan = reason, None
+            await self.m.tick(None)
+            self.assertTrue(self.m.restore_blocked)
+            self.assertIsNone(self.m.started)
+            self.assertEqual(self.m.model_reason, reason)
+        self.assertFalse(await self.m._adjust_charge("number.charge", 25000, 24910, 5000))
+        self.assertFalse(self.calls)
+        self.assertEqual(charge.state, "25000")
+        self.assertIsNone(self.m._model_journal)
 
     async def test_grid_aligned_limit_still_adjusts_and_restores(self):
         charge = self.maximum_limit()
@@ -310,13 +404,38 @@ class ModelControlTests(unittest.IsolatedAsyncioTestCase):
             await save()
             charge.attributes["step"] = 100
 
-        with patch.object(self.m, "persist", change_step), self.assertLogs(level="ERROR"):
+        with patch.object(self.m, "persist", change_step):
             await self.m.tick(None)
-        self.assertEqual(self.m.model_reason, "write_failed")
+        self.assertEqual(self.m.model_reason, "restore_unverified")
+        self.assertIsNone(self.hass.persisted[STORE_KEY]["model_journal"])
         await self.m.tick(None)
         self.assertFalse(self.calls)
         self.assertIsNone(self.m._model_journal)
         self.assertEqual(charge.state, "25000")
+
+    async def test_missing_readback_during_store_never_authorizes_a_write(self):
+        charge = self.maximum_limit()
+        charge.state = "24910"
+        self.plan["target_w"] = 15000
+        await self.m.set_model(True)
+        save = self.m.persist
+
+        async def disconnect():
+            await save()
+            charge.state = "unavailable"
+
+        with patch.object(self.m, "persist", disconnect):
+            await self.m.tick(None)
+        self.assertFalse(self.calls)
+        self.assertIsNone(self.m._model_journal)
+        self.assertIsNone(self.m.model_target_w)
+
+    async def test_minimum_can_be_restored_exactly(self):
+        charge = self.maximum_limit()
+        charge.state = "10"
+        await self.activate()
+        await self.m.set_model(False)
+        self.assertEqual(self.values(), [3010, 10])
 
     async def test_invalid_telemetry_and_units_block_model(self):
         self.m.params["delay"] = 10

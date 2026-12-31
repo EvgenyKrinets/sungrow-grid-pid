@@ -151,6 +151,7 @@ class ModelSwitch(SwitchEntity):
             "charge_readback": readback,
             "version": 1, "base_w": baseline, "grid": manager.enabled,
             "running": bool(running), "solar": evidence,
+            "restore_blocked": manager.model_enabled and manager.restore_blocked,
             "soc": manager.setting("soc_entity"),
             "reserve": manager.setting("reserve_soc_entity"),
             "export": manager.setting("export_entity"),

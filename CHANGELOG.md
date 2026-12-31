@@ -2,6 +2,12 @@
 
 The latest stable release is documented in [GitHub Releases](https://github.com/EvgenyKrinets/sungrow-grid-pid/releases). This project retains the historical domain `sungrow_grid_pid` for upgrade compatibility.
 
+## v4.6.0 — Hourly weather and charge recovery
+
+- Accept hourly source checks from Solar 1.23.0. Keep the original expiry of an accepted plan through a short weather request. Pause forecast decisions after three hours without a successful check.
+- Keep charge limits unchanged when a reported maximum cannot be restored exactly. Explain the guard before starting a PID delay.
+- Cover mixed versions, telemetry loss, request timeouts and restore races in tests.
+
 ## v4.5.1 — Charge limit readback
 
 - **RU** Управление по модели принимает точное максимальное показание лимита зарядки, даже если шаг от минимума не попадает в максимум. Правила записи и восстановления сохранены.
