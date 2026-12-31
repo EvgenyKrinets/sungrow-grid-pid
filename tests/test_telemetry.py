@@ -10,6 +10,7 @@ from sungrow_grid_pid.telemetry import EvidenceError, Telemetry
 CHARGE = "number.battery_max_charge_power"
 RESERVE = "number.battery_reserved_soc_for_backup"
 BMS = "sensor.bms_max_charging_current"
+BMS_OUT = "sensor.bms_max_discharging_current"
 DISCHARGE = "sensor.battery_max_discharge_power"
 NORMAL = "scene.self_consumption_mode_max_battery_discharge"
 DISCOUNT = "scene.self_consumption_mode_no_battery_discharge"
@@ -110,18 +111,96 @@ class TelemetryTests(IsolatedAsyncioTestCase):
         self.assertFalse(self.t.calls)
 
     async def test_bms_age_boundary_slow_cycle_does_not_legitimize_actions(self):
-        for age in (600,470,91,90,1,0):
-            self.s[BMS].last_updated=self.now
-            self.s[BMS].last_changed=self.old
-            self.s[BMS].last_reported=self.now-timedelta(seconds=age)
+        for key, issue in ((BMS, "bms_charge"), (BMS_OUT, "bms_discharge")):
+            for age in (1201, 1200, 1199, 601, 600, 91, 0):
+                with self.subTest(key=key, age=age):
+                    self.s[key].last_reported=self.old
+                    self.tel.observe()
+                    self.s[key].last_updated=self.now
+                    self.s[key].last_changed=self.old
+                    self.s[key].last_reported=self.now-timedelta(seconds=age)
+                    await self.f.step()
+                    status=self.m.owner_display()
+                    self.assertEqual(status["night_verified"],age<=1200)
+                    self.assertEqual(status["bms_limit"],1200)
+                    if age>1200:
+                        self.assertEqual(status["telemetry_issue"],issue)
+                        self.assertEqual(status["telemetry_limit"],1200)
+                        self.assertEqual(status["telemetry_age"],age)
+                        self.assertIsNone(status["revision"])
+                        self.assertEqual(status["outputs"],dict(grid=None,night=None,morning=None))
+        self.assertFalse(self.t.calls)
+        self.assertTrue(self.m.import_enabled)
+
+    async def test_slow_limit_only_for_known_current_channels(self):
+        for key in (BMS,BMS_OUT):
+            self.s[key].last_reported=self.now-timedelta(seconds=1199)
+        await self.f.step()
+        self.assertTrue(self.m.owner_display()["night_verified"])
+        for key, limit in (("sensor.battery_voltage",90),(DISCHARGE,90),
+                           ("sensor.battery_temperature",600),("sensor.battery_level",600),
+                           ("sensor.battery_reserved_soc_for_backup",600),
+                           ("sensor.ems_mode_selection_raw",30)):
+            with self.subTest(key=key):
+                self.s[key].last_reported=self.now-timedelta(seconds=limit+1)
+                await self.f.step()
+                status=self.m.owner_display()
+                self.assertFalse(status["night_verified"])
+                self.assertEqual(status["telemetry_limit"],limit)
+                self.s[key].last_reported=self.now
+                await self.f.step()
+        self.assertFalse(self.t.calls)
+
+    async def test_slow_sources_do_not_allow_wrong_registry_or_units(self):
+        get=self.tel.registry.async_get
+        for key in (BMS,BMS_OUT):
+            self.s[key].last_reported=self.now-timedelta(seconds=601)
+            for field,bad in (("platform","template"),("unique_id","other"),("disabled_by","user")):
+                fake=get(key)
+                setattr(fake,field,bad)
+                with patch.object(self.tel.registry,"async_get",lambda k:fake if k==key else get(k)):
+                    await self.f.step()
+                    self.assertEqual(self.m.owner_display()["telemetry_problem"],"unverified")
+            for bad in ("0","-1","nan","inf","1001",True):
+                with patch.object(self.s[key],"state",bad):
+                    await self.f.step()
+                    self.assertFalse(self.m.owner_display()["night_verified"])
+            with patch.dict(self.s[key].attributes,unit_of_measurement="mA"):
+                await self.f.step()
+                self.assertFalse(self.m.owner_display()["night_verified"])
+        self.assertFalse(self.t.calls)
+
+    async def test_missing_report_and_explicit_failure_are_distinct_across_midnight(self):
+        self.f.hold=True
+        self.m.tariff_enabled=True
+        self.f.limit(10)
+        self.m._tariff_applied_mode="discount"
+        begin=self.now.replace(hour=23,minute=50)
+        for age in (0,600,1199,1200,1201):
+            self.t.now=begin+timedelta(seconds=age)
+            for key,state in self.s.items():
+                state.last_reported=begin if key in (BMS,BMS_OUT) else self.t.now
             await self.f.step()
             status=self.m.owner_display()
-            self.assertEqual(status["night_verified"],age<=90)
-            if age>90:
-                self.assertEqual(status["telemetry_issue"],"bms_charge")
-                self.assertEqual(status["telemetry_limit"],90)
-                self.assertEqual(status["telemetry_age"],age)
-                self.assertIsNone(status["revision"])
+            if age<=1200:
+                self.assertTrue(status["night_verified"])
+                self.assertEqual(status["night_window"],"2026-12-31/1381/0419")
+                self.assertEqual(status["outputs"],dict(grid=False,night=True,morning=False))
+            else:
+                self.assertEqual(status["telemetry_problem"],"stale")
+                self.assertFalse(status["night_verified"])
+        self.s[BMS].last_reported=self.s[BMS_OUT].last_reported=self.t.now
+        await self.f.step()
+        self.assertTrue(self.m.owner_display()["night_verified"])
+        for state,extra in (("unknown",{}),("unavailable",{}),("20",{"restored":True})):
+            with patch.object(self.s[BMS_OUT],"state",state),patch.dict(self.s[BMS_OUT].attributes,extra):
+                await self.f.step()
+                self.assertFalse(self.m.owner_display()["night_verified"])
+                self.assertEqual(self.m.owner_display()["telemetry_problem"],"unavailable")
+            await self.f.step()
+            self.assertEqual(self.m.owner_display()["telemetry_problem"],"startup")
+            await self.f.step(10)
+            self.assertTrue(self.m.owner_display()["night_verified"])
         self.assertFalse(self.t.calls)
         self.assertTrue(self.m.import_enabled)
 
@@ -174,6 +253,153 @@ class TelemetryTests(IsolatedAsyncioTestCase):
         self.s["sensor.battery_max_charge_power"].last_reported=self.now
         self.assertFalse(await self.m._release_model("waiting"))
         self.assertTrue(self.m._model_journal)
+        self.assertFalse(self.t.calls)
+
+    async def test_restart_inside_manual_discount_does_not_repeat_the_scene(self):
+        self.f.hold=True
+        self.m.tariff_enabled=True
+        self.f.limit(10)
+        self.t.now=self.now+timedelta(hours=2)
+        self.s[NORMAL].state=self.old.isoformat()
+        self.s[DISCOUNT].state=(self.now+timedelta(minutes=5)).isoformat()
+        self.m._tariff_applied_mode=None
+        self.m._had_master=True
+        self.m._telemetry=Telemetry(self.t.hass)
+        self.m._telemetry.registry=self.tel.registry
+        await self.m.resume_after_restore()
+        await self.f.step()
+        self.assertFalse(self.t.calls)
+        self.assertFalse(self.m.owner_display()["night_verified"])
+        await self.f.step(1)
+        self.assertTrue(self.m.owner_display()["night_verified"])
+        self.assertEqual(self.m._tariff_applied_mode,"discount")
+        self.assertIsNone(self.m._night_owner)
+        self.assertTrue(self.m.tariff_enabled)
+        await self.m.set_model(False)
+        self.assertTrue(self.m.tariff_enabled)
+        self.assertFalse(self.t.calls)
+
+    async def test_no_manual_replay_while_paired_without_plan_or_during_withdrawal(self):
+        self.m.tariff_enabled=True
+        self.f.limit(10)
+        self.m._tariff_applied_mode=None
+        self.s[NORMAL].state=self.old.isoformat()
+        self.s[DISCOUNT].state=self.now.isoformat()
+        policy=self.t.planner.sem_policy
+        self.t.planner.sem_policy=lambda manager:None
+        for reason in ("no_plan","weather","night","binding","target","cached","tariff"):
+            self.t.planner.control_reason=reason
+            await self.f.step(1)
+            self.assertFalse(self.t.calls,reason)
+            self.assertFalse(self.m.owner_display()["night_verified"])
+        self.f.hold=True
+        self.t.planner.sem_policy=policy
+        await self.f.step(1)
+        self.assertTrue(self.m.owner_display()["night_verified"])
+        self.assertFalse(self.t.calls)
+        self.t.planner.sem_policy=lambda manager:None
+        await self.f.step(1)
+        self.assertFalse(self.m.owner_display()["night_verified"])
+        self.assertFalse(self.t.calls)
+        self.assertTrue(self.m.import_enabled)
+        self.assertTrue(self.m.tariff_enabled)
+
+    async def test_later_normal_scene_prevents_adopting_a_low_external_limit(self):
+        self.m.tariff_enabled=True
+        self.f.limit(10)
+        self.s[DISCOUNT].state=self.now.isoformat()
+        self.s[NORMAL].state=(self.now+timedelta(minutes=1)).isoformat()
+        await self.f.step(2)
+        self.assertFalse(self.t.calls)
+        self.assertFalse(self.m.owner_display()["night_verified"])
+        self.assertIsNone(self.m._night_owner)
+        self.assertIsNone(self.m._tariff_applied_mode)
+
+    async def test_observed_scene_proof_must_remain_current_until_dispatch(self):
+        self.m.tariff_enabled=True
+        self.f.limit(10)
+        self.s[DISCOUNT].state=self.now.isoformat()
+        self.s[NORMAL].state=self.old.isoformat()
+        self.f.hold=True
+        await self.f.step(1)
+        self.assertTrue(self.m.owner_display()["night_verified"])
+        self.s[NORMAL].state=self.t.now.isoformat()
+        await self.f.step(1)
+        self.assertFalse(self.m.owner_display()["night_verified"])
+        self.f.hold=False
+        await self.f.step()
+        self.assertFalse(self.t.calls)
+        self.s[DISCOUNT].state=self.t.now.isoformat()
+        async def external_switch():
+            self.s[NORMAL].state=self.t.now.isoformat()
+        with patch.object(self.m,"persist",side_effect=external_switch):
+            await self.f.step(1)
+        await self.f.step()
+        self.assertFalse(self.m.owner_display()["night_verified"])
+        self.assertFalse(self.t.calls)
+        self.assertIsNone(self.m._night_owner)
+
+    async def test_manual_discount_after_restart_closes_once_with_fresh_policy(self):
+        self.m.tariff_enabled=True
+        self.f.limit(10)
+        self.s[NORMAL].state=self.old.isoformat()
+        self.s[DISCOUNT].state=self.now.isoformat()
+        self.f.hold=True
+        await self.f.step(1)
+        self.assertTrue(self.m.owner_display()["night_verified"])
+        await self.f.step(476)
+        self.assertTrue(self.m.owner_display()["outputs"]["night"])
+        self.assertFalse(self.t.calls)
+        policy=self.t.planner.sem_policy
+        self.t.planner.sem_policy=lambda manager:None
+        await self.f.step(1)
+        self.assertFalse(self.m.owner_display()["night_verified"])
+        self.assertFalse(self.t.calls)
+        self.t.planner.sem_policy=policy
+        await self.f.step()
+        self.assertEqual(self.t.calls,[NORMAL])
+        self.f.limit(25000)
+        await self.f.step(1)
+        await self.f.step(1)
+        self.assertFalse(self.m.owner_display()["outputs"]["night"])
+        self.assertEqual(self.t.calls,[NORMAL])
+        self.assertTrue(self.m.import_enabled)
+
+    async def test_observed_manual_scene_needs_new_physical_results(self):
+        self.m.tariff_enabled=True
+        self.f.limit(10)
+        self.f.hold=True
+        self.s[NORMAL].state=self.old.isoformat()
+        self.s[DISCOUNT].state=self.now.isoformat()
+        for key in (DISCHARGE,"sensor.ems_mode_selection_raw","sensor.battery_forced_charge_discharge_cmd_raw"):
+            with patch.object(self.s[key],"last_reported",self.now-timedelta(seconds=2)):
+                await self.f.step()
+                self.assertFalse(self.m.owner_display()["night_verified"])
+        await self.f.step(1)
+        self.assertTrue(self.m.owner_display()["night_verified"])
+        self.assertFalse(self.t.calls)
+
+    async def test_old_observation_cannot_confirm_a_later_supplier_window(self):
+        self.m.tariff_enabled=True
+        self.f.limit(10)
+        self.s[DISCOUNT].state=self.now.isoformat()
+        self.s[NORMAL].state=self.old.isoformat()
+        self.f.hold=True
+        await self.f.step(1)
+        self.assertTrue(self.m.owner_display()["night_verified"])
+        await self.f.step(3*1440)
+        self.assertFalse(self.m.owner_display()["night_verified"])
+        self.assertFalse(self.t.calls)
+
+    async def test_no_assumption_of_ownership_from_low_value_only(self):
+        self.f.hold=True
+        self.m.tariff_enabled=True
+        self.f.limit(10)
+        self.m._tariff_applied_mode=None
+        self.s[DISCOUNT].state=(self.now-timedelta(days=1)).isoformat()
+        await self.f.step()
+        self.assertFalse(self.m.owner_display()["night_verified"])
+        self.assertIsNone(self.m._night_owner)
         self.assertFalse(self.t.calls)
 
     async def test_scene_must_be_reversible_and_no_unowned_undo(self):

@@ -2,6 +2,14 @@
 
 The latest stable release is documented in [GitHub Releases](https://github.com/EvgenyKrinets/sungrow-grid-pid/releases). This project retains the historical domain `sungrow_grid_pid` for upgrade compatibility.
 
+## v4.9.0 — Solar ownership and BMS report timing
+
+**Русский** В SEM у переключателей экспорта, ночного тарифа и утренней разрядки появляется отметка **Управляет Solar Forecast**. ON и OFF показывают подтверждённое решение. Прочерк означает, что подтверждения сейчас нет. Для возврата к сохранённым ручным настройкам выключите управление по модели в **Solar → Оптимизация**. Защита импорта остаётся независимой. Только для двух проверенных датчиков Modbus предельного тока зарядки и разрядки BMS допустимый возраст отчёта составляет 1 200 секунд включительно. При опросе каждые 600 секунд SEM ждёт следующий отчёт без изменения расписания. Недоступность, неверные единицы или расхождение показаний блокируют решение сразу. Для напряжения батареи и обратного чтения предела разрядки сохраняется порог 90 секунд.
+
+**English** In SEM the export, night tariff and morning discharge switches show **Controlled by Solar Forecast**. ON and OFF indicate a verified decision. A dash means confirmation is unavailable. Turn off Model Control under **Solar → Optimization** to return to saved manual settings. Import Control stays independent. Only the two verified Modbus BMS charge and discharge current limits can be up to 1,200 seconds old. SEM accommodates 600-second polling without changing the schedule. Unavailability, invalid units or conflicting readings block a decision immediately. Battery voltage and discharge power limit readback retain their 90-second checks.
+
+**עברית** ב־SEM מתגי היצוא, תעריף הלילה ופריקת הבוקר מסומנים כשהם בשליטת Solar Forecast. ‏ON ו־OFF מציינים החלטה שאומתה. מקף מציין שאין אישור כעת. כדי לחזור להגדרות הידניות השמורות, כבו את בקרת המודל דרך **Solar ← אופטימיזציה**. בקרת היבוא נשארת עצמאית. רק לשני חיישני Modbus המאומתים של מגבלות זרם הטעינה והפריקה של ה־BMS מותר גיל דיווח של עד 1,200 שניות כולל. SEM תומך בדגימה כל 600 שניות בלי לשנות את התזמון. חוסר זמינות, יחידות שגויות או אי־התאמה חוסמים החלטה מיד. למתח הסוללה ולקריאה החוזרת של מגבלת הספק הפריקה נשמר הסף של 90 שניות.
+
 ## v4.8.1 — Physical sensor evidence and night decisions
 
 **Русский** В SEM видны датчик, причина паузы и, при устаревших данных, возраст показания и допустимый предел. Подтверждённое ночное решение отображается отдельно от ожидания дневного экспорта. Если хотя бы одно из показаний предельного тока зарядки или разряда BMS старше 90 секунд, SEM приостанавливает управление по модели, в том числе ночью. При редком опросе пауза может повторяться между отчётами.

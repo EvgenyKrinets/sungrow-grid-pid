@@ -756,7 +756,12 @@ class EnergyManager(ForecastOwner, ModelControl):
                 await self._tick_import()
             self.notify()
             return
-        if self.tariff_enabled and not self._lease:
+        # A saved manual ON must not replay a scene during startup, a lost
+        # plan or a telemetry pause. Paired transitions use _night_step,
+        # which also handles the return from a model-owned scene.
+        paired_or_waiting = self.model_enabled and (
+            self._model_source() is None or self.paired_master)
+        if self.tariff_enabled and not self._lease and not paired_or_waiting:
             if not await self.apply_tariff(now):
                 await self._release_model("tariff")
                 self.import_status = "Import waiting for tariff scene"

@@ -1,7 +1,7 @@
 """Read-only evidence for the standard Sungrow Modbus and template entities."""
 from __future__ import annotations
 
-from math import isfinite
+from math import ceil, isfinite
 
 from .model_control import _reading
 
@@ -39,7 +39,8 @@ class EvidenceError(ValueError):
     def __init__(self, key, problem, age=None, limit=None):
         self.detail = dict(telemetry_issue=_LABEL.get(key.partition(".")[2],"mode"),
                            telemetry_problem=problem, telemetry_limit=limit,
-                           telemetry_age=int(age) if age is not None and isfinite(age) else None)
+                           telemetry_age=(ceil(age) if problem=="stale" else int(age))
+                           if age is not None and isfinite(age) else None)
         super().__init__(problem)
 
 
@@ -88,6 +89,8 @@ class Telemetry:
     def _value(self, key, state, unit):
         if _missing(state):
             raise EvidenceError(key,"unavailable")
+        if isinstance(state.state, bool):
+            raise EvidenceError(key,"invalid")
         try:
             return _reading(state,unit)
         except (ValueError, TypeError, AttributeError, OverflowError) as err:
