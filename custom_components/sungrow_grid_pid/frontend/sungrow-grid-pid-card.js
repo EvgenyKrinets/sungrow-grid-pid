@@ -1,4 +1,4 @@
-const CARD_VERSION="4.8.1";
+const CARD_VERSION="4.9.0";
 const SEM_TRANSLATIONS={"en":{"Grid & Battery Control":"Grid & Battery Control","Active":"Active","Stopped":"Stopped","Grid Export":"Grid Export","Battery Charge SP":"Battery Charge SP","Grid Target":"Grid Target","Battery Morning Discharge":"Battery Morning Discharge","Start Time":"Start Time","Stop SOC: Battery Reserved SoC for Backup (selected in integration options)":"Stop SOC: Battery Reserved SoC for Backup (selected in integration options)","Morning Discharge":"Morning Discharge","Night Tariff Mode":"Night Tariff Mode","Discount Start":"Discount Start","Discount End":"Discount End","Night Tariff":"Night Tariff","Discounted starting nights":"Discounted starting nights","During discount: Self-Consumption (no battery discharge). Outside: Self-Consumption (max battery discharge).":"During discount: Self-Consumption (no battery discharge). Outside: Self-Consumption (max battery discharge).","No-discharge scene is detected automatically by its Home Assistant name. Verify the scene really blocks battery discharge.":"No-discharge scene is detected automatically by name. Verify that it prevents battery discharge.","Monday":"Mon","Tuesday":"Tue","Wednesday":"Wed","Thursday":"Thu","Friday":"Fri","Saturday":"Sat","Sunday":"Sun","Export Target SP":"Export Target SP","Export Dead Band":"Export Dead Band","Export Delay Time":"Export Delay Time","Charge Gain SP":"Charge Gain SP","Empty SOC SP":"Empty SOC SP","Battery Forced Discharge Power":"Battery Forced Discharge Power","Желаемая мощность экспорта в сеть. Например, 14 000 Вт.":"Desired grid export power, for example 14,000 W.","Допустимое отклонение от Export Target в обе стороны. Пока экспорт в этом диапазоне, зарядка не изменяется.":"Allowed deviation from export target in either direction. No change while inside the band.","Сколько секунд отклонение должно непрерывно оставаться за пределами Dead Band до одного шага регулировки.":"Seconds the deviation must persist outside the dead band before a control step.","На сколько ватт увеличивать или уменьшать лимит зарядки после истечения таймера.":"Amount in watts to adjust the charge limit after the delay.","Утром принудительная разрядка запускается, только если фактический SOC выше этого порога и резерва батареи.":"Morning forced discharge starts only above this SOC and the backup reserve.","Лимит мощности принудительной разрядки. Изменения во время активной разрядки сразу отправляются инвертору.":"Forced discharge power limit. Changes during discharge are sent immediately.","Off":"Off","Not run yet":"Not run yet","Grid Target: charge at minimum":"Grid Target: charge at minimum","Grid Target: charge at maximum":"Grid Target: charge at maximum","Grid Target: charge at limit":"Grid Target: charge at limit","Grid Target: within dead band":"Grid Target: within dead band","Grid Target active":"Grid Target active","Battery Forced Discharge":"Battery Forced Discharge","Waiting for Self-Consumption scene":"Waiting for Self-Consumption scene","Waiting for valid export / charging power":"Waiting for valid export / charging power","ERROR: charge adjustment failed":"ERROR: charge adjustment failed","ERROR: Self-Consumption scene failed":"ERROR: Self-Consumption scene failed","ERROR: recovery scene unavailable":"ERROR: recovery scene unavailable","ERROR: cannot exit forced discharge":"ERROR: cannot exit forced discharge","ERROR: SOC unavailable/invalid; reverting mode":"ERROR: SOC unavailable/invalid; reverting mode","Morning discharge command failed":"Morning discharge command failed","Cannot start: SOC or backup reserve unavailable":"Cannot start: SOC or backup reserve unavailable","Not configured: choose Forced Discharge scene and power number in integration options":"Not configured: choose Forced Discharge scene and power number in integration options","ERROR: service call failed; inspect HA logs":"ERROR: service call failed; inspect HA logs","ERROR: Forced Discharge power entity unavailable":"ERROR: Forced Discharge power entity unavailable","ERROR: unsafe SOC/reserve; discharge power not changed":"ERROR: unsafe SOC/reserve; discharge power not changed","ERROR: failed to update Forced Discharge power":"ERROR: failed to update Forced Discharge power","Recovery: ending forced discharge (state or SOC unsafe)":"Recovery: ending forced discharge (state or SOC unsafe)","Resumed: monitoring forced discharge after HA restart":"Resumed: monitoring forced discharge after HA restart","Finished: Self-Consumption restored":"Finished: Self-Consumption restored","Paused: Morning Forced Discharge has priority":"Paused: Morning Forced Discharge has priority","ERROR: scene activation failed; retry in 30 seconds":"ERROR: scene activation failed; retry in 30 seconds","ERROR: select Self-Consumption Mode (no battery discharge) in Configure":"ERROR: select Self-Consumption Mode (no battery discharge) in Configure","ERROR: normal Self-Consumption scene unavailable":"ERROR: normal Self-Consumption scene unavailable","ERROR: no unique available Self-Consumption Mode (no battery discharge) scene found":"ERROR: no unique available Self-Consumption Mode (no battery discharge) scene found","ERROR: normal self-consumption scene unavailable; retry pending":"ERROR: normal self-consumption scene unavailable; retry pending","Off: max battery discharge scene activated":"Off: max battery discharge scene activated","Schedule changed: applying selected mode":"Schedule changed: applying selected mode","Discount: no battery discharge scene activated":"Discount: no battery discharge scene activated","Standard: max battery discharge scene activated":"Standard: max battery discharge scene activated","WARNING: discount scene unavailable; using normal Self-Consumption":"WARNING: discount scene unavailable; using normal Self-Consumption","ON":"ON","OFF":"OFF","Unavailable":"Unavailable","Grid Target: increase in ":"Grid Target: increase in ","Grid Target: decrease in ":"Grid Target: decrease in ","Grid Target: charge set to ":"Grid Target: charge set to ","Scheduled for ":"Scheduled for ","Skipped: SOC ":"Skipped: SOC ",", start threshold ":", start threshold ",", reserve ":", reserve ","Active: forced discharge at ":"Active: forced discharge at ","Active: forced discharge limit set to ":"Active: forced discharge limit set to ","ERROR: requested power outside ":"ERROR: requested power outside ","Import Control":"Import Control","Grid Import":"Grid Import","Discharge Step":"Discharge Step","Import Target SP":"Import Target SP","Import Dead Band":"Import Dead Band","Import Delay Time":"Import Delay Time","Desired grid import power.":"Desired grid import power.","Allowed deviation around the target.":"Allowed deviation around the target.","Continuous deviation before adjusting discharge.":"Continuous deviation before adjusting discharge.","Import off":"Import off","Import waiting":"Import waiting","Import paused":"Import paused","Import restore pending":"Import restore pending","Import inputs unavailable":"Import inputs unavailable","Import within limits":"Import within limits","Import discharge limit reached":"Import discharge limit reached","Import compensation active":"Import compensation active","Import command failed":"Import command failed","Discharge limit":"Discharge limit","Import sensor unavailable":"Import sensor unavailable","Import sensor unit invalid":"Import sensor unit invalid","Import discharge number invalid":"Import discharge number invalid","Import SOC unavailable":"Import SOC unavailable","Import reserve unavailable":"Import reserve unavailable","Import SOC reserve reached or invalid":"Import SOC reserve reached or invalid","Import reading stale":"Import reading stale","Import waiting for tariff scene":"Import waiting for tariff scene","Import discharge minimum reached":"Import control: minimum discharge limit reached"},"ru":{"Grid & Battery Control":"Управление сетью и батареей","Active":"Работает","Stopped":"Остановлено","Grid Export":"Экспорт в сеть","Battery Charge SP":"Лимит зарядки батареи","Grid Target":"Контроль экспорта","Battery Morning Discharge":"Утренняя разрядка","Start Time":"Время начала","Stop SOC: Battery Reserved SoC for Backup (selected in integration options)":"Остановка по резерву SOC, выбранному в настройках интеграции","Morning Discharge":"Утренняя разрядка","Night Tariff Mode":"Ночной тариф","Discount Start":"Начало скидки","Discount End":"Конец скидки","Night Tariff":"Ночной тариф","Discounted starting nights":"Дни начала скидки","During discount: Self-Consumption (no battery discharge). Outside: Self-Consumption (max battery discharge).":"Во время скидки разрядка запрещена; вне скидки обычная самообеспечивающая сцена.","Configure the no-battery-discharge scene in the integration options. Verify the scene really blocks battery discharge.":"Сцена без разрядки определяется автоматически по названию в Home Assistant. Проверьте, что она действительно запрещает разрядку.","Monday":"Пн","Tuesday":"Вт","Wednesday":"Ср","Thursday":"Чт","Friday":"Пт","Saturday":"Сб","Sunday":"Вс","Export Target SP":"Цель экспорта","Export Dead Band":"Допустимое отклонение","Export Delay Time":"Задержка регулировки","Charge Gain SP":"Шаг зарядки","Empty SOC SP":"Порог SOC утром","Battery Forced Discharge Power":"Мощность принудительной разрядки","Желаемая мощность экспорта в сеть. Например, 14 000 Вт.":"Желаемая мощность экспорта в сеть, например 14 000 Вт.","Допустимое отклонение от Export Target в обе стороны. Пока экспорт в этом диапазоне, зарядка не изменяется.":"Допустимое отклонение от цели экспорта в обе стороны. Внутри диапазона лимит зарядки не меняется.","Сколько секунд отклонение должно непрерывно оставаться за пределами Dead Band до одного шага регулировки.":"Сколько секунд экспорт должен находиться за пределами допустимого отклонения перед изменением лимита зарядки.","На сколько ватт увеличивать или уменьшать лимит зарядки после истечения таймера.":"На сколько ватт увеличить или уменьшить лимит зарядки после задержки.","Утром принудительная разрядка запускается, только если фактический SOC выше этого порога и резерва батареи.":"Утренняя разрядка начинается только при SOC выше этого порога и резерва батареи.","Лимит мощности принудительной разрядки. Изменения во время активной разрядки сразу отправляются инвертору.":"Лимит мощности принудительной разрядки. Изменения во время работы немедленно отправляются инвертору.","No-discharge scene is detected automatically by its Home Assistant name. Verify the scene really blocks battery discharge.":"Сцена без разрядки определяется автоматически по имени в Home Assistant. Убедитесь, что она действительно запрещает разрядку.","Off":"Выключено","Not run yet":"Ещё не запускалась","Grid Target: charge at minimum":"Контроль экспорта: лимит зарядки минимальный","Grid Target: charge at maximum":"Контроль экспорта: лимит зарядки максимальный","Grid Target: charge at limit":"Контроль экспорта: достигнут предел зарядки","Grid Target: within dead band":"Контроль экспорта: в пределах допустимого отклонения","Grid Target active":"Контроль экспорта работает","Battery Forced Discharge":"Принудительная разрядка батареи","Waiting for Self-Consumption scene":"Ожидание сцены самообеспечения","Waiting for valid export / charging power":"Ожидание данных экспорта и мощности зарядки","ERROR: charge adjustment failed":"ОШИБКА: не удалось изменить лимит зарядки","ERROR: Self-Consumption scene failed":"ОШИБКА: не удалось включить сцену самообеспечения","ERROR: recovery scene unavailable":"ОШИБКА: сцена возврата недоступна","ERROR: cannot exit forced discharge":"ОШИБКА: невозможно завершить принудительную разрядку","ERROR: SOC unavailable/invalid; reverting mode":"ОШИБКА: SOC недоступен или некорректен; возврат к обычному режиму","Morning discharge command failed":"Ошибка команды утренней разрядки","Cannot start: SOC or backup reserve unavailable":"Запуск невозможен: SOC или резерв батареи недоступен","Not configured: choose Forced Discharge scene and power number in integration options":"Не настроено: выберите сцену принудительной разрядки и регулятор мощности в настройках","ERROR: service call failed; inspect HA logs":"ОШИБКА: команда не выполнена; проверьте журнал HA","ERROR: Forced Discharge power entity unavailable":"ОШИБКА: регулятор мощности разрядки недоступен","ERROR: unsafe SOC/reserve; discharge power not changed":"ОШИБКА: недопустимый SOC/резерв; мощность не изменена","ERROR: failed to update Forced Discharge power":"ОШИБКА: не удалось обновить мощность разрядки","Recovery: ending forced discharge (state or SOC unsafe)":"Восстановление: завершение разрядки (состояние или SOC небезопасны)","Resumed: monitoring forced discharge after HA restart":"После перезапуска HA: контроль принудительной разрядки возобновлён","Finished: Self-Consumption restored":"Завершено: режим самообеспечения восстановлен","Paused: Morning Forced Discharge has priority":"Приостановлено: приоритет у утренней принудительной разрядки","ERROR: scene activation failed; retry in 30 seconds":"ОШИБКА: сцена не активирована; повтор через 30 секунд","ERROR: select Self-Consumption Mode (no battery discharge) in Configure":"ОШИБКА: выберите сцену без разрядки батареи в настройках","ERROR: normal Self-Consumption scene unavailable":"ОШИБКА: обычная сцена самообеспечения недоступна","ERROR: no unique available Self-Consumption Mode (no battery discharge) scene found":"ОШИБКА: не найдена единственная доступная сцена без разрядки батареи","ERROR: normal self-consumption scene unavailable; retry pending":"ОШИБКА: обычная сцена недоступна; запланирован повтор","Off: max battery discharge scene activated":"Выключено: активирована сцена максимальной разрядки","Schedule changed: applying selected mode":"Расписание изменено: применяется выбранный режим","Discount: no battery discharge scene activated":"Скидка: активирована сцена без разрядки батареи","Standard: max battery discharge scene activated":"Обычный тариф: активирована сцена максимальной разрядки","WARNING: discount scene unavailable; using normal Self-Consumption":"ВНИМАНИЕ: сцена скидки недоступна; включён обычный режим","ON":"ВКЛ","OFF":"ВЫКЛ","Unavailable":"Недоступно","Grid Target: increase in ":"Контроль экспорта: увеличение через ","Grid Target: decrease in ":"Контроль экспорта: уменьшение через ","Grid Target: charge set to ":"Контроль экспорта: лимит зарядки установлен ","Scheduled for ":"Запланировано на ","Skipped: SOC ":"Пропущено: SOC ",", start threshold ":", порог запуска ",", reserve ":", резерв ","Active: forced discharge at ":"Активна принудительная разрядка: ","Active: forced discharge limit set to ":"Активна разрядка: лимит установлен ","ERROR: requested power outside ":"ОШИБКА: мощность вне диапазона ","Import Control":"Контроль импорта","Grid Import":"Импорт из сети","Discharge Step":"Шаг разрядки","Import Target SP":"Цель импорта","Import Dead Band":"Допустимое отклонение","Import Delay Time":"Задержка регулировки","Desired grid import power.":"Желаемая мощность импорта из сети.","Allowed deviation around the target.":"Допустимое отклонение от цели.","Continuous deviation before adjusting discharge.":"Время непрерывного отклонения перед изменением разрядки.","Import off":"Контроль импорта выключен","Import waiting":"Ожидание задержки или свежих данных","Import paused":"Контроль импорта приостановлен","Import restore pending":"Ожидание восстановления лимита разрядки","Import inputs unavailable":"Нет корректных данных импорта, лимита или SOC","Import within limits":"Импорт в допустимых пределах","Import discharge limit reached":"Достигнут предел разрядки; импорт может превышать цель","Import compensation active":"Компенсация импорта активна","Import command failed":"Ошибка команды разрядки","Discharge limit":"Лимит разрядки","Import sensor unavailable":"Датчик импорта недоступен","Import sensor unit invalid":"Единица измерения импорта должна быть Вт","Import discharge number invalid":"Регулятор разрядки: проверьте единицы Вт, диапазон и шаг","Import SOC unavailable":"Датчик SOC не настроен или недоступен","Import reserve unavailable":"Датчик резерва SOC не настроен или недоступен","Import SOC reserve reached or invalid":"Достигнут резерв SOC или значения некорректны","Import reading stale":"Данные импорта не обновлялись более 15 секунд","Import waiting for tariff scene":"Ожидание переключения сцены ночного тарифа","Import discharge minimum reached":"Контроль импорта: минимальный лимит разрядки достигнут"},"he":{"Grid & Battery Control":"בקרת רשת וסוללה","Active":"פעיל","Stopped":"מופסק","Grid Export":"ייצוא לרשת","Battery Charge SP":"מגבלת טעינת סוללה","Grid Target":"יעד ייצוא לרשת","Battery Morning Discharge":"פריקת סוללה בבוקר","Start Time":"שעת התחלה","Stop SOC: Battery Reserved SoC for Backup (selected in integration options)":"עצירה לפי רזרבת SOC שנבחרה בהגדרות","Morning Discharge":"פריקת בוקר","Night Tariff Mode":"תעריף לילה","Discount Start":"תחילת ההנחה","Discount End":"סיום ההנחה","Night Tariff":"תעריף לילה","Discounted starting nights":"ימי תחילת ההנחה","During discount: Self-Consumption (no battery discharge). Outside: Self-Consumption (max battery discharge).":"בשעות ההנחה אין פריקת סוללה; מחוץ להן פועלת סצנת הצריכה העצמית הרגילה.","Configure the no-battery-discharge scene in the integration options. Verify the scene really blocks battery discharge.":"סצנת מניעת פריקה מזוהה אוטומטית לפי השם ב-Home Assistant. ודא שהיא אכן מונעת פריקה.","Monday":"ב׳","Tuesday":"ג׳","Wednesday":"ד׳","Thursday":"ה׳","Friday":"ו׳","Saturday":"ש׳","Sunday":"א׳","Export Target SP":"יעד הספק הייצוא","Export Dead Band":"תחום סטייה מותר","Export Delay Time":"השהיית ויסות","Charge Gain SP":"צעד הספק טעינה","Empty SOC SP":"סף SOC בבוקר","Battery Forced Discharge Power":"הספק פריקה מאולצת","Желаемая мощность экспорта в сеть. Например, 14 000 Вт.":"הספק הייצוא הרצוי לרשת, לדוגמה 14,000 ואט.","Допустимое отклонение от Export Target в обе стороны. Пока экспорт в этом диапазоне, зарядка не изменяется.":"סטייה מותרת מיעד הייצוא לשני הכיוונים. בגבולות התחום הטעינה לא משתנה.","Сколько секунд отклонение должно непрерывно оставаться за пределами Dead Band до одного шага регулировки.":"משך הסטייה הרצופה מחוץ לתחום המותר לפני צעד ויסות.","На сколько ватт увеличивать или уменьшать лимит зарядки после истечения таймера.":"גודל שינוי מגבלת הטעינה בוואט לאחר ההשהיה.","Утром принудительная разрядка запускается, только если фактический SOC выше этого порога и резерва батареи.":"פריקת הבוקר תתחיל רק אם SOC גבוה מהסף הזה ומרזרבת הגיבוי.","Лимит мощности принудительной разрядки. Изменения во время активной разрядки сразу отправляются инвертору.":"מגבלת הספק פריקה מאולצת. שינויים במהלך פריקה נשלחים מיד לממיר.","No-discharge scene is detected automatically by its Home Assistant name. Verify the scene really blocks battery discharge.":"סצנת מניעת פריקה מזוהה אוטומטית לפי שמה ב-Home Assistant. ודא שהיא אכן מונעת פריקה.","Off":"כבוי","Not run yet":"טרם הופעל","Grid Target: charge at minimum":"יעד ייצוא: מגבלת הטעינה במינימום","Grid Target: charge at maximum":"יעד ייצוא: מגבלת הטעינה במקסימום","Grid Target: charge at limit":"יעד ייצוא: הגעה למגבלת הטעינה","Grid Target: within dead band":"יעד ייצוא: בתוך תחום הסטייה המותר","Grid Target active":"בקרת הייצוא פעילה","Battery Forced Discharge":"פריקה מאולצת של הסוללה","Waiting for Self-Consumption scene":"ממתין לסצנת צריכה עצמית","Waiting for valid export / charging power":"ממתין לנתוני ייצוא והספק טעינה","ERROR: charge adjustment failed":"שגיאה: שינוי מגבלת הטעינה נכשל","ERROR: Self-Consumption scene failed":"שגיאה: הפעלת סצנת הצריכה העצמית נכשלה","ERROR: recovery scene unavailable":"שגיאה: סצנת השחזור אינה זמינה","ERROR: cannot exit forced discharge":"שגיאה: לא ניתן לצאת מפריקה מאולצת","ERROR: SOC unavailable/invalid; reverting mode":"שגיאה: נתון SOC חסר או לא תקין; חוזר למצב רגיל","Morning discharge command failed":"פקודת פריקת בוקר נכשלה","Cannot start: SOC or backup reserve unavailable":"לא ניתן להתחיל: נתוני SOC או רזרבת גיבוי חסרים","Not configured: choose Forced Discharge scene and power number in integration options":"לא מוגדר: בחר סצנת פריקה מאולצת ובקר הספק בהגדרות","ERROR: service call failed; inspect HA logs":"שגיאה: הפקודה נכשלה; בדוק את יומן HA","ERROR: Forced Discharge power entity unavailable":"שגיאה: בקר הספק הפריקה אינו זמין","ERROR: unsafe SOC/reserve; discharge power not changed":"שגיאה: SOC או רזרבה לא בטוחים; ההספק לא השתנה","ERROR: failed to update Forced Discharge power":"שגיאה: עדכון הספק הפריקה נכשל","Recovery: ending forced discharge (state or SOC unsafe)":"שחזור: מסיים פריקה מאולצת בגלל מצב או SOC לא בטוחים","Resumed: monitoring forced discharge after HA restart":"לאחר אתחול HA: הניטור של פריקה מאולצת חודש","Finished: Self-Consumption restored":"הסתיים: מצב צריכה עצמית שוחזר","Paused: Morning Forced Discharge has priority":"מושהה: לפריקת הבוקר המאולצת יש עדיפות","ERROR: scene activation failed; retry in 30 seconds":"שגיאה: הפעלת הסצנה נכשלה; ניסיון חוזר בעוד 30 שניות","ERROR: select Self-Consumption Mode (no battery discharge) in Configure":"שגיאה: בחר סצנה ללא פריקת סוללה בהגדרות","ERROR: normal Self-Consumption scene unavailable":"שגיאה: סצנת הצריכה העצמית הרגילה אינה זמינה","ERROR: no unique available Self-Consumption Mode (no battery discharge) scene found":"שגיאה: לא נמצאה סצנה יחידה זמינה ללא פריקת סוללה","ERROR: normal self-consumption scene unavailable; retry pending":"שגיאה: סצנת הצריכה העצמית הרגילה אינה זמינה; יבוצע ניסיון חוזר","Off: max battery discharge scene activated":"כבוי: הופעלה סצנת פריקה מרבית","Schedule changed: applying selected mode":"לוח הזמנים השתנה: המצב שנבחר מופעל","Discount: no battery discharge scene activated":"הנחה: הופעלה סצנה ללא פריקת סוללה","Standard: max battery discharge scene activated":"תעריף רגיל: הופעלה סצנת פריקה מרבית","WARNING: discount scene unavailable; using normal Self-Consumption":"אזהרה: סצנת ההנחה לא זמינה; הופעל מצב צריכה עצמית רגיל","ON":"פועל","OFF":"כבוי","Unavailable":"לא זמין","Grid Target: increase in ":"יעד ייצוא: הגדלה בעוד ","Grid Target: decrease in ":"יעד ייצוא: הקטנה בעוד ","Grid Target: charge set to ":"יעד ייצוא: מגבלת הטעינה נקבעה ל-","Scheduled for ":"מתוכנן לשעה ","Skipped: SOC ":"דולג: SOC ",", start threshold ":", סף התחלה ",", reserve ":", רזרבה ","Active: forced discharge at ":"פריקה מאולצת פעילה: ","Active: forced discharge limit set to ":"פריקה פעילה: מגבלת ההספק נקבעה ל-","ERROR: requested power outside ":"שגיאה: הספק מחוץ לטווח ","Import Control":"בקרת יבוא","Grid Import":"יבוא מהרשת","Discharge Step":"צעד פריקה","Import Target SP":"יעד יבוא","Import Dead Band":"תחום סטייה מותר","Import Delay Time":"השהיית ויסות","Desired grid import power.":"הספק היבוא הרצוי מהרשת.","Allowed deviation around the target.":"סטייה מותרת מהיעד.","Continuous deviation before adjusting discharge.":"משך סטייה רצופה לפני שינוי הפריקה.","Import off":"בקרת יבוא כבויה","Import waiting":"ממתין להשהיה או לנתונים חדשים","Import paused":"בקרת יבוא מושהית","Import restore pending":"ממתין לשחזור מגבלת הפריקה","Import inputs unavailable":"נתוני יבוא, מגבלה או SOC אינם זמינים","Import within limits":"היבוא בתחום המותר","Import discharge limit reached":"הושגה מגבלת פריקה; היבוא עלול לחרוג מהיעד","Import compensation active":"פיצוי יבוא פעיל","Import command failed":"פקודת פריקה נכשלה","Discharge limit":"מגבלת פריקה","Import sensor unavailable":"חיישן היבוא אינו זמין","Import sensor unit invalid":"יחידת היבוא חייבת להיות W","Import discharge number invalid":"בקר הפריקה: בדוק יחידות W, טווח וצעד","Import SOC unavailable":"חיישן SOC אינו מוגדר או זמין","Import reserve unavailable":"חיישן רזרבת SOC אינו מוגדר או זמין","Import SOC reserve reached or invalid":"הושגה רזרבת SOC או שהערכים אינם תקינים","Import reading stale":"נתוני היבוא לא עודכנו מעל 15 שניות","Import waiting for tariff scene":"ממתין למעבר סצנת תעריף לילה","Import discharge minimum reached":"בקרת יבוא: הושגה מגבלת הפריקה המזערית"}};
 
 // SEM display v1. Keep the standalone cards independent of load order.
@@ -149,6 +149,33 @@ function modelForecast(state, lang, zone) {
 }
 
 const SEM_MODEL_SWITCH="switch.sem_model_control";
+const SEM_OUTPUT_KEYS={
+  "switch.sem_grid_target":"grid",
+  "switch.sem_morning_discharge":"morning",
+  "switch.sem_night_tariff":"night"
+};
+
+// Native HA switches store manual preferences. Only a live SEM report can
+// identify the outputs while Solar owns the three controls.
+function semOutputs(view,now=Date.now()/1000){
+  const p=view?.dispatch;
+  if(!p||!(view.policyLive||view.nightLive)||["error","restoring"].includes(view.status))return null;
+  const explicit=Object.hasOwn(p,"outputs");
+  if(explicit&&(!Number.isFinite(p.expires)||p.expires<=now||p.expires>now+1200))return null;
+  if(explicit&&Object.hasOwn(p,"outputs_until")&&
+     (!Number.isFinite(p.outputs_until)||p.outputs_until<=now||p.outputs_until>p.expires))return null;
+  const morning=p.policy==="morning"&&p.morning===true&&p.confirmed===true;
+  const day=view.active&&p.policy==="verified"&&p.grid===true;
+  const night=view.nightLive||(!explicit&&!Object.hasOwn(p,"night_verified")&&
+    view.reason==="night"&&p.policy==="verified"&&p.grid===false);
+  if(!day&&!night&&!morning)return null;
+  const expected={grid:day,night:night&&p.night,morning};
+  if(p.grid!==day||p.night!==expected.night||(p.morning===true||p.confirmed===true)!==morning)return null;
+  if(!explicit)return expected;
+  const outputs=p.outputs;
+  if(!outputs||Object.keys(expected).some(k=>outputs[k]!=null&&outputs[k]!==expected[k]))return null;
+  return outputs;
+}
 // Localized explanations for the control contract. Unknown reasons stay generic.
 const SEM_MODEL_TEXT = {
   title: ["Model Control", "Управление по модели", "בקרה לפי מודל"],
@@ -172,10 +199,25 @@ const SEM_MODEL_TEXT = {
   warning: ["ON blocks new morning discharges, even while paused.", "При ON утренняя разрядка не запустится даже на паузе.", "במצב ON אין הפעלה חדשה של פריקת בוקר גם בהשהיה."],
   how: ["How the plan works", "Как работает план", "איך התוכנית פועלת"],
   help: [
-    "Use Optimization in Solar Yield Forecast to change ownership. Export, the active target, night hold and a bounded morning window follow verified plans. Turning the model off restores saved preferences. Import remains independent. SEM checks the night decision separately. BMS current limits older than 90 seconds pause model control even at night.",
-    "Единственный переключатель находится в разделе «Оптимизация» Solar Yield Forecast. По действующему плану меняются экспорт, цель, ночное сохранение и ограниченное окно разряда. OFF возвращает ручные режимы. Контроль импорта работает отдельно. SEM проверяет ночное решение независимо от дневной цели. Если пределы тока BMS старше 90 секунд, управление по модели приостанавливается даже ночью.",
-    "המתג נמצא במסך המיטוב של Solar Yield Forecast. היצוא, היעד, השמירה בלילה וחלון הפריקה תלויים בתוכנית מאומתת. כיבוי מחזיר את ההגדרות הידניות. בקרת היבוא עצמאית. SEM בודק את החלטת הלילה בנפרד. אם חלפו יותר מ־90 שניות מדיווח מגבלות הזרם של ה־BMS, בקרת המודל מושהית גם בלילה."
+    "Use Optimization in Solar Yield Forecast to change ownership. Export, the active target, night hold and a bounded morning window follow verified plans. Turning the model off restores saved preferences. Import remains independent. SEM checks the night decision separately. BMS current limits older than {limit} seconds pause model control even at night.",
+    "Единственный переключатель находится в разделе «Оптимизация» Solar Yield Forecast. По действующему плану меняются экспорт, цель, ночное сохранение и ограниченное окно разряда. OFF возвращает ручные режимы. Контроль импорта работает отдельно. SEM проверяет ночное решение независимо от дневной цели. Если пределы тока BMS старше {limit} секунд, управление по модели приостанавливается даже ночью.",
+    "המתג נמצא במסך המיטוב של Solar Yield Forecast. היצוא, היעד, השמירה בלילה וחלון הפריקה תלויים בתוכנית מאומתת. כיבוי מחזיר את ההגדרות הידניות. בקרת היבוא עצמאית. SEM בודק את החלטת הלילה בנפרד. אם חלפו יותר מ־{limit} שניות מדיווח מגבלות הזרם של ה־BMS, בקרת המודל מושהית גם בלילה."
   ],
+  manualMode:["Manual","Вручную","ידני"],
+  nightHelp:[
+    "The schedule defines discount hours. ON means Solar has enabled night hold. OFF means night hold is off.",
+    "Расписание задаёт часы скидки. ON означает сохранение заряда по решению Solar. При OFF ночное сохранение заряда отключено.",
+    "לוח הספק קובע את שעות ההנחה. במצב ON נשמרת הטעינה לפי החלטת Solar. במצב OFF שמירת הטעינה בלילה כבויה."
+  ],
+  stopping:["Stopping discharge","Останавливаем разряд","הפסקת הפריקה"],
+  checkingMode:["Checking the inverter","Проверяем инвертор","בדיקת הממיר"],
+  autoOwner:["Controlled by Solar Forecast","Управляет Solar Forecast","בשליטת Solar Forecast"],
+  returnManual:[
+    "Review saved modes, then turn Model Control OFF in Solar Forecast → Optimization. Wait for SEM to show Manual.",
+    "Проверьте сохранённые режимы, затем в Solar Forecast → Оптимизация выключите «Управление по модели». Дождитесь отметки «Вручную» в SEM.",
+    "בדקו את המצבים השמורים, כבו את הבקרה לפי מודל במסך המיטוב של Solar Forecast והמתינו לסימון ״ידני״ ב־SEM."
+  ],
+  savedTarget:["Saved manual target. Solar controls the effective target.","Сохранённая ручная цель. Действующую цель задаёт Solar.","יעד ידני שמור. היעד בפועל נקבע בידי Solar."],
   owner: ["Solar Forecast · import stays manual","Solar Forecast · импорт вручную","Solar Forecast · יבוא ידני"],
   setting: ["Change in Solar Forecast → Optimization","Переключение в Solar Forecast → Оптимизация","שינוי ב־Solar Forecast ← מיטוב"],
   saved: ["Saved manual modes","Сохранено вручную","מצבים ידניים שמורים"],
@@ -280,23 +322,74 @@ class SungrowGridPidCard extends HTMLElement {
     }
     return match;
   }
-  _syncModeSwitch(btn){
-    const model=btn.dataset.switch===SEM_MODEL_SWITCH;
-    const state=this._value(model?this._modelId:btn.dataset.switch);
-    const available=state==="on" || state==="off";
-    const text=available ? state.toUpperCase() : "—";
-    const track=btn.firstElementChild;
-    if(track.textContent!==text){
-      track.textContent=text;
-      btn.setAttribute("aria-checked",String(state==="on"));
-      btn.toggleAttribute("data-unavailable",!available);
-      if(available)btn.removeAttribute("title");
-      else btn.title=this._tr("Unavailable");
+  _owner(view,id){
+    if(this._hass.connected===false)return "unknown";
+    if(!view){
+      // No master is normal for older standalone cards. Losing ownership
+      // information after a paired session must never enable manual writes.
+      if(this._hadMaster||id||this._hass.states[SEM_MODEL_SWITCH]||
+         Object.values(this._hass.states).some(s=>s?.attributes?.sem_model_control))return "unknown";
+      return "manual";
     }
-    const adminOnly=model && state==="off" && this._hass.user?.is_admin!==true;
-    const managed=this._managed && btn.dataset.switch!=="switch.sem_import_control";
-    const disabled=managed || !available || adminOnly || this._pendingSwitches.has(btn.dataset.switch);
-    if(btn.disabled!==disabled)btn.disabled=disabled;
+    const policy=view.dispatch;
+    if(view.on&&policy?.paired===true&&policy.owner==="solar")return "solar";
+    if(view.on&&this._hass.states[id]?.attributes?.display?.dispatch!==undefined&&
+       (policy?.paired!==false||policy.owner!=="legacy"))return "unknown";
+    if(["restoring","error","unknown"].includes(view.status)||
+       policy?.owner==="solar"||view.on&&(this._hadMaster||policy?.paired))return "unknown";
+    return "manual";
+  }
+  _canEdit(id){
+    if(this._hass.connected===false)return false;
+    const entity=this._hass.states[id];
+    if(!entity||entity.attributes?.restored||["unknown","unavailable"].includes(entity.state))return false;
+    if(!Object.hasOwn(SEM_OUTPUT_KEYS,id)&&id!=="number.sem_export_target")return true;
+    // Recheck ownership at the event, including an edit that began before
+    // a model takeover or an already queued keyboard activation.
+    const master=this._modelEntityId(),states=this._hass.states;
+    return this._owner(modelDisplay(states[master],states,this._hass.connected),master)==="manual";
+  }
+  _syncModeSwitch(btn){
+    const id=btn.dataset.switch,model=id===SEM_MODEL_SWITCH;
+    const key=SEM_OUTPUT_KEYS[id],managed=key&&this._ownerMode==="solar";
+    const entity=this._hass.states[model?this._modelId:id];
+    const available=this._hass.connected!==false&&!entity?.attributes?.restored&&
+      ["on","off"].includes(entity?.state)&&(!key||this._ownerMode!=="unknown");
+    const actual=managed?this._outputs?.[key]:entity?.state==="on";
+    const known=available&&typeof actual==="boolean";
+    const state=!available?"unavailable":!known?"paused":managed?"auto":"manual";
+    const text=known?(actual?"ON":"OFF"):"—";
+    const track=btn.firstElementChild;
+    if(track.textContent!==text)track.textContent=text;
+    // A switch cannot express an unknown value. Expose a disabled status
+    // button during a pause so a screen reader does not announce a false OFF.
+    if(managed&&!known){
+      btn.removeAttribute("role");
+      btn.removeAttribute("aria-checked");
+    }else{
+      btn.setAttribute("role","switch");
+      btn.setAttribute("aria-checked",String(known&&actual));
+    }
+    btn.toggleAttribute("data-unavailable",!known);
+    const adminOnly=model&&entity?.state==="off"&&this._hass.user?.is_admin!==true;
+    btn.disabled=!!managed||!known||adminOnly||this._pendingSwitches.has(id);
+    const row=btn.parentElement;
+    if(!row)return;
+    row.dataset.mode=state;
+    const label=row.querySelector("strong").textContent,info=row.querySelector("[data-owner]");
+    const note=row.querySelector("[data-mode-note]");
+    const summary=state==="unavailable"?this._tr("Unavailable"):
+      state==="paused"?this._model("paused"):managed?"":this._model("manualMode");
+    note.textContent=summary;
+    note.hidden=!summary;
+    if(info){
+      info.hidden=!managed;
+      if(!managed)info.open=false;
+    }
+    const name=managed?[label,this._model("autoOwner"),summary].filter(Boolean).join(" · "):label;
+    btn.setAttribute("aria-label",name);
+    btn.setAttribute("aria-describedby",managed?"model-notice":note.id);
+    btn.title=managed?name+" · "+this._model("returnManual"):summary;
   }
   disconnectedCallback(){clearTimeout(this._modelTimer);this._modelExpiry=null;}
   connectedCallback(){if(this._hass)this.updateLive();}
@@ -305,7 +398,20 @@ class SungrowGridPidCard extends HTMLElement {
     const state=this._value(this._modelId);
     const on=state==="on";
     const attrs=this._hass.states[this._modelId]?.attributes||{};
-    const view=modelDisplay(this._hass.states[this._modelId],this._hass.states,this._hass.connected);
+    let view=modelDisplay(this._hass.states[this._modelId],this._hass.states,this._hass.connected);
+    const policy=view?.dispatch;
+    this._ownerMode=this._owner(view,this._modelId);
+    this._managed=this._ownerMode==="solar";
+    if(this._managed)this._hadMaster=true;
+    else if(view&&!view.on&&this._ownerMode==="manual")this._hadMaster=false;
+    const outputs=this._outputs=this._managed?semOutputs(view):null;
+    // Keep the summary consistent with lost or expired output evidence.
+    if(this._managed&&Object.hasOwn(policy,"outputs")&&
+       (view.active&&!outputs?.grid||view.nightLive&&typeof outputs?.night!=="boolean"||
+        view.reason==="morning"&&policy.confirmed&&!outputs?.morning)){
+      view={...view,status:"paused",reason:"unconfirmed",active:false,nightLive:false,
+        readback:null,target:null,effective:null,gain:null};
+    }
     const {status,reason,active,target:target_w,gain,base,effective}=view||{};
     const locale=this._hass.language||"en";
     const zone=this._hass.config?.time_zone;
@@ -331,29 +437,36 @@ class SungrowGridPidCard extends HTMLElement {
     };
     setText("[data-model-battery]",view&&d?.version===1&&d.soc!==d.reserve?
       "SOC "+percent(d.soc)+" · "+this._model("backup")+" "+percent(d.reserve):"");
-    setText("[data-model-status]",modelDetail(view,lang)||(detail ? label+" · "+detail : label));
+    setText("[data-model-status]",outputs?.morning===true?
+      this._tr("Morning Discharge")+" · ON":modelDetail(view,lang)||(detail ? label+" · "+detail : label));
     setText("[data-model-target]",active ? target_w.toLocaleString(locale)+" W" : "");
     const benefit=this._hass.user?.is_admin===true && active && Number.isFinite(gain) && gain>=0 ?
       gain.toLocaleString(locale,{style:"currency",currency:"ILS"}) : "";
     setText("[data-model-gain]",benefit ? this._model("gain")+" · "+benefit : "");
-    const policy=view?.dispatch;
-    this._managed=!!(on&&policy?.paired);
+    const bmsLimit=(["bms_charge","bms_discharge"].includes(policy?.telemetry_issue)?
+      policy.telemetry_limit:null)??policy?.bms_limit;
+    setText("[data-model-help]",this._model("help").replace("{limit}",bmsLimit===1200?"1200":"90"));
     const flags=values=>values.map(v=>typeof v==="boolean"?(v?"ON":"OFF"):"—").join(" / ");
-    const valid=view?.policyLive||view?.nightLive;
     setText("[data-master]",view?(on?"ON":"OFF"):"—");
     setText("[data-policy]",this._managed?this._model("decisions")+" · "+
-      (valid?
-       flags([policy.grid,policy.night,policy.confirmed]):this._model("unverified")):"");
+      (outputs&&Object.values(outputs).some(v=>typeof v==="boolean")?
+        flags([outputs.grid,outputs.night,outputs.morning]):this._model("unverified")):"");
     setText("[data-saved]",this._managed?this._model("saved")+" · "+
       flags([policy.manual_grid,policy.manual_night,policy.manual_morning]):"");
     const goal=this.shadowRoot.querySelector('[data-entity="number.sem_export_target"]');
-    if(goal)goal.disabled=this._managed;
+    if(goal){
+      goal.disabled=this._ownerMode!=="manual"||!this._hass.states[goal.dataset.entity];
+      setText("[data-target-help]",this._model(this._managed?"savedTarget":goal.disabled?"unknown":"baseHelp"));
+    }
     let notice=this._managed?"owner":on?"blocked":"setting";
     if(state==="off" && (status==="restoring" || status==="error"))notice="recovering";
     else if(state==="off" && this._hass.user?.is_admin!==true)notice="admin";
-    setText("[data-model-notice]",this._model(notice));
+    setText("[data-model-notice]",this._managed?
+      this._model("owner")+" · "+this._model("returnManual"):
+      this._ownerMode==="unknown"?this._model("unknown"):this._model(notice));
     // Never keep an expired target on screen if HA stops publishing updates.
-    const expiry=view?.deadline??null;
+    const expiry=outputs&&Object.hasOwn(policy,"outputs")?
+      Math.min(view.deadline,policy.expires,policy.outputs_until??Infinity):view?.deadline??null;
     if(this.isConnected && expiry!==this._modelExpiry){
       clearTimeout(this._modelTimer);
       this._modelExpiry=expiry;
@@ -366,7 +479,8 @@ class SungrowGridPidCard extends HTMLElement {
   updateLive(){
     if(!this._hass)return;
     // A reloaded JS module can inherit mounted markup from an older card.
-    if(!this._pendingSwitches || !this.shadowRoot.querySelector("[data-model-status]")){this.render();return;}
+    if(!this._pendingSwitches || !this.shadowRoot.querySelector("[data-model-status]")||
+       (this.shadowRoot.querySelector(".mode-switch")&&!this.shadowRoot.querySelector("[data-owner]"))){this.render();return;}
     const root=this.shadowRoot;
     const exportId=this._config.export_entity||"sensor.export_power";
     const chargeId=this._config.charge_entity||"number.battery_max_charge_power";
@@ -382,8 +496,19 @@ class SungrowGridPidCard extends HTMLElement {
     setText("[data-import-status]",this._status(this._value("sensor.sem_import_status")));
     setText("[data-grid-status]",this._status(this._value("sensor.sem_manager_status")));
     this._syncModel(setText);
-    setText("[data-morning-status]",this._tr("Morning Discharge")+": "+this._status(this._value("sensor.sem_morning_discharge_status")));
-    setText("[data-tariff-status]",this._tr("Night Tariff")+": "+this._status(this._value("sensor.sem_night_tariff_status")));
+    const modeStatus=(key,entity)=>{
+      const raw=this._value(entity);
+      if(this._ownerMode==="unknown")return this._tr("Unavailable");
+      if(!this._managed||String(raw).startsWith("ERROR:"))return this._status(raw);
+      if(raw==="Solar · stopping")return this._model("stopping");
+      if(raw==="Solar · checking")return this._model("checkingMode");
+      const output=this._outputs?.[key];
+      return typeof output==="boolean"?(output?"ON":"OFF"):this._model("unverified");
+    };
+    setText("[data-morning-status]",this._tr("Morning Discharge")+" · "+modeStatus("morning","sensor.sem_morning_discharge_status"));
+    setText("[data-tariff-status]",this._tr("Night Tariff")+" · "+modeStatus("night","sensor.sem_night_tariff_status"));
+    setText("[data-tariff-help]",this._managed?this._model("nightHelp"):
+      this._tr("During discount: Self-Consumption (no battery discharge). Outside: Self-Consumption (max battery discharge)."));
     root.querySelectorAll("[data-switch]").forEach(btn=>this._syncModeSwitch(btn));
     root.querySelectorAll("[data-day]").forEach(btn=>{const state=this._hass.states[btn.dataset.day];btn.classList.toggle("on",state?.state==="on");btn.disabled=!state || state.state==="unavailable" || state.state==="unknown";});
     // Refresh non-edited SP values without destroying or replacing any controls.
@@ -422,16 +547,30 @@ class SungrowGridPidCard extends HTMLElement {
       [this._tr("Battery Forced Discharge Power"),"number.sem_discharge_power","W",this._tr("Лимит мощности принудительной разрядки. Изменения во время активной разрядки сразу отправляются инвертору.")]
     ];
     this._pendingSwitches ??= new Set();
-    const modeHeader=(key,id)=>`<div class="line">
-      <strong>${this._tr(key)}</strong>
+    const modeHeader=(key,id)=>`<div class="line mode-line">
+      <div class="mode-info">
+        <strong>${this._tr(key)}</strong>
+        <small id="${id}-note" data-mode-note></small>
+        ${SEM_OUTPUT_KEYS[id]?`<details data-owner hidden>
+          <summary title="${this._model("returnManual")}" aria-label="${this._tr(key)} · ${this._model("autoOwner")}">
+            <span class="owner-chip">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+                   stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false">
+                <path d="M10 14l4-4M8 10l-3 3a4.25 4.25 0 0 0 6 6l3-3M16 14l3-3a4.25 4.25 0 0 0-6-6l-3 3"/>
+              </svg><span>${this._model("autoOwner")}</span>
+            </span>
+          </summary>
+          <div class="mode-tip">${this._model("returnManual")}</div>
+        </details>`:""}
+      </div>
       <button type="button" class="mode-switch" role="switch" dir="ltr" data-switch="${id}"
-              aria-label="${this._tr(key)}" ${id===SEM_MODEL_SWITCH?'aria-describedby="model-notice"':""} aria-checked="false" disabled><span class="track" aria-hidden="true"></span></button>
+              aria-label="${this._tr(key)}" aria-checked="false" disabled><span class="track" aria-hidden="true"></span></button>
     </div>`;
     const charging=this._config.charge_entity||"number.battery_max_charge_power";
     const exportId=this._config.export_entity||"sensor.export_power";
     const input=(label,id,unit,description)=>{
       const obj=this._hass.states[id];
-      return `<label class="setting"><span class="settingText"><strong>${label}</strong><small class="help">${description}</small></span><div class="edit"><input data-entity="${id}" type="number" inputmode="decimal" min="${obj?.attributes.min??0}" max="${obj?.attributes.max??100000}" step="${obj?.attributes.step??1}" value="${obj && Number.isFinite(Number(obj.state)) ? Math.round(Number(obj.state)) : (obj?.state??'')}" ${obj?"":"disabled"} /><small>${unit}</small></div></label>`;
+      return `<label class="setting"><span class="settingText"><strong>${label}</strong><small class="help" ${id==="number.sem_export_target"?"data-target-help":""}>${description}</small></span><div class="edit"><input data-entity="${id}" type="number" inputmode="decimal" min="${obj?.attributes.min??0}" max="${obj?.attributes.max??100000}" step="${obj?.attributes.step??1}" value="${obj && Number.isFinite(Number(obj.state)) ? Math.round(Number(obj.state)) : (obj?.state??'')}" ${obj?"":"disabled"} /><small>${unit}</small></div></label>`;
     };
     this.shadowRoot.innerHTML=`<style>\n      .settingText{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}.settingText strong{font-weight:500}.settingText .help{display:block;line-height:1.35;color:var(--secondary-text-color);font-size:11px;max-width:330px}
       *{box-sizing:border-box}ha-card{padding:16px;border-radius:16px;color:var(--primary-text-color)}
@@ -446,6 +585,27 @@ class SungrowGridPidCard extends HTMLElement {
       .mode-switch{appearance:none;flex:0 0 72px;height:44px;padding:5px 0;border:0;border-radius:22px;background:transparent;touch-action:manipulation}
       .mode-switch:focus-visible{outline:2px solid var(--primary-color,#0378b0);outline-offset:2px}
       .mode-switch:disabled{opacity:1;cursor:wait}
+      .mode-info{min-width:0;flex:1}.mode-info strong{display:block}
+      .mode-line:has(details[open]){align-items:flex-start}
+      [data-mode-note]{font-size:12px}
+      [data-owner] summary{display:flex;align-items:center;list-style:none;min-height:44px;width:fit-content;max-width:100%;cursor:pointer}
+      [data-owner] summary::-webkit-details-marker{display:none}
+      [data-owner] summary:focus-visible{outline:2px solid var(--primary-color,#0369a1);border-radius:8px}
+      .owner-chip{display:flex;gap:5px;align-items:center;border-radius:9px;padding:5px 8px;
+        background:var(--secondary-background-color,#eff6ff);color:var(--primary-text-color,inherit);
+        border:1px solid var(--primary-color,#0369a1);font-size:12px;font-weight:600;line-height:1.3}
+      .owner-chip svg{flex:none;color:var(--primary-color,#0369a1)}
+      .owner-chip::after{content:"";flex:none;width:5px;height:5px;border:solid currentColor;
+        border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 3px 3px}
+      [data-owner][open] .owner-chip::after{transform:rotate(225deg);margin-block:3px 0}
+      .mode-tip{font-size:13px;margin-block:2px 6px}
+      [data-mode=auto] .mode-switch:disabled{cursor:default}
+      [data-mode=auto] .mode-switch .track{background:#526276}
+      [data-mode=auto] .mode-switch[aria-checked=true] .track{background:#075f9e}
+      [data-mode=paused] .owner-chip{border-color:var(--warning-color,#ba7008)}
+      [data-mode=paused] .mode-switch[data-unavailable]{opacity:1}
+      [data-mode=paused] .mode-switch .track{background:#925500}
+      [data-mode=paused] [data-mode-note]{font-weight:600;color:var(--primary-text-color,inherit)}
       .mode-switch .track{position:relative;display:block;height:34px;padding-left:31px;border-radius:17px;background:#696969;
         color:#fff;font:700 12px/34px var(--primary-font-family,Arial,sans-serif);text-align:center;transition:background-color .16s ease}
       .mode-switch .track::after{content:"";position:absolute;top:3px;left:3px;width:28px;height:28px;border-radius:50%;
@@ -493,7 +653,7 @@ class SungrowGridPidCard extends HTMLElement {
         <div class="muted" data-model-gain></div>
         <div id="model-notice" class="muted" data-model-notice></div>
         <details><summary>${this._model("how")}</summary>
-          <div class="muted">${this._model("help")}</div>
+          <div class="muted" data-model-help></div>
         </details>
       </div>
       <div class="section grid-target">${modeHeader("Grid Target","switch.sem_grid_target")}
@@ -513,13 +673,13 @@ class SungrowGridPidCard extends HTMLElement {
       <div class="days" style="display:flex;gap:5px;flex-wrap:wrap;margin-top:8px">${days.map(day=>`<button data-day="switch.sem_discount_${day.toLowerCase()}" class="${this._value("switch.sem_discount_"+day.toLowerCase())==="on"?"on":""}">${this._tr(day)}</button>`).join("")}</div>
       <label class="setting"><span>${this._tr("Discount Start")}</span><div class="edit"><input type="time" data-time="time.sem_tariff_start" value="${this._value("time.sem_tariff_start").slice(0,5)}"></div></label>
       <label class="setting"><span>${this._tr("Discount End")}</span><div class="edit"><input type="time" data-time="time.sem_tariff_end" value="${this._value("time.sem_tariff_end").slice(0,5)}"></div></label>
-      <div class="muted">${this._tr("During discount: Self-Consumption (no battery discharge). Outside: Self-Consumption (max battery discharge).")}</div>
+      <div class="muted" data-tariff-help></div>
       <div class="status" data-tariff-status>Night Tariff: ${this._status(this._value("sensor.sem_night_tariff_status"))}</div>
       <div class="muted">${this._tr("Configure the no-battery-discharge scene in the integration options. Verify the scene really blocks battery discharge.")}</div></div>
     </ha-card>`;
     this.shadowRoot.querySelectorAll("[data-switch]").forEach(btn=>btn.onclick=async()=>{
       const key=btn.dataset.switch;
-      if(btn.disabled||key===SEM_MODEL_SWITCH||this._managed&&key!=="switch.sem_import_control")return;
+      if(btn.disabled||key===SEM_MODEL_SWITCH||!btn.isConnected||!this._canEdit(key))return;
       const entityId=key;
       const state=this._value(entityId);
       if(this._pendingSwitches.has(key) || (state!=="on" && state!=="off"))return;
@@ -552,6 +712,11 @@ class SungrowGridPidCard extends HTMLElement {
       el.onfocus=()=>{this._editing=el.dataset.entity;};
       el.onblur=()=>{this._editing=null;};
       el.onchange=async()=>{
+        if(el.disabled||!el.isConnected||!this._canEdit(el.dataset.entity)){
+          this._editing=null;
+          this.updateLive();
+          return;
+        }
         try{await this._send("number","set_value",{entity_id:el.dataset.entity,value:Number(el.value)});}
         catch(e){console.error("SEM set value error",e);alert("SEM: "+e.message);}
         finally{this._editing=null;this.updateLive();}

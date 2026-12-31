@@ -205,6 +205,8 @@ class TestForecastOwner(IsolatedAsyncioTestCase):
         self.assertEqual(self.t.calls,["scene.forced"])
         await self.step()
         self.assertTrue(self.m.owner_display()["confirmed"])
+        self.assertTrue(self.m.owner_display()["outputs"]["morning"])
+        self.assertEqual(self.m.owner_display()["outputs_until"],self.m._morning_owner["end"])
         await self.restart()
         await self.step()
         self.assertEqual(self.t.calls,["scene.forced","scene.self"])
@@ -215,6 +217,30 @@ class TestForecastOwner(IsolatedAsyncioTestCase):
         await self.step()
         self.assertEqual(self.t.calls,["scene.forced","scene.self"])
         self.assertTrue(self.m.morning_enabled)
+
+    async def test_slow_current_limits_still_constrain_both_power_paths(self):
+        self.morning=True
+        self.t.now+=timedelta(minutes=509)
+        for key, state in self.t.states.items():
+            if key.startswith("sensor.bms_max_"):
+                state.last_reported=self.t.now-timedelta(seconds=600)
+                state.state="5"
+            else:
+                state.last_reported=self.t.now
+        await self.step()
+        self.assertEqual(self.m._policy_reason,"verified")
+        self.assertEqual(self.m._bms["discharge_w"],2500)
+        self.assertEqual(self.m._bms["charge_w"],2500)
+        self.assertIsNone(self.m._morning_owner)
+        self.assertFalse(self.t.calls)
+        self.m._lease.update(export=True,morning=None)
+        self.m.model_target_w=10000
+        entity=self.m.setting("charge_entity")
+        current=self.m._model_charge()
+        self.assertTrue(self.m._restorable(entity,current))
+        self.assertFalse(await self.m._adjust_charge(entity,current,3000,5000))
+        self.assertIsNone(self.m._model_journal)
+        self.assertFalse(self.t.calls)
 
     async def test_sale_needs_pv_physical_floor_power_and_freshness(self):
         self.morning=True

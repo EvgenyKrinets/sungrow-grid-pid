@@ -1,11 +1,15 @@
 """Solar policy ownership. Manual switches and the import controller keep their own state."""
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 from math import isfinite
 
 from .model_control import _finite, _reading
 from .telemetry import EvidenceError
+
+# Only the two explicitly bound, registry-verified Modbus current limits
+# use this lifetime. This is not an extension for other power or SOC data.
+BMS_CURRENT_MAX_AGE = 1200
 
 
 class ForecastOwner:
@@ -20,6 +24,7 @@ class ForecastOwner:
         self._policy_reason = "manual"
         self._scene_until = self._scene_retry = 0.
         self._scene_fault = False
+        self._manual_observation = None
         self._morning_owner = saved.get("solar_morning")
         self._morning_seen = saved.get("solar_morning_seen")
         self._night_owner = saved.get("solar_night")
@@ -59,8 +64,8 @@ class ForecastOwner:
     def _limits(self, now):
         temperature = self._read("sensor.battery_temperature","°C",now,600)
         voltage = self._read("sensor.battery_voltage","V",now)
-        charge = self._read("sensor.bms_max_charging_current","A",now)
-        discharge = self._read("sensor.bms_max_discharging_current","A",now)
+        charge = self._read("sensor.bms_max_charging_current","A",now,BMS_CURRENT_MAX_AGE)
+        discharge = self._read("sensor.bms_max_discharging_current","A",now,BMS_CURRENT_MAX_AGE)
         if not (0<temperature<50 and 0<voltage<=1500 and 0<charge<=1000 and 0<discharge<=1000):
             key = ("battery_temperature" if not 0<temperature<50 else "battery_voltage"
                    if not 0<voltage<=1500 else "bms_max_charging_current"
@@ -195,6 +200,31 @@ class ForecastOwner:
             self.import_settle_until = self.hass.loop.time()+2
             self.import_last_sample = None
 
+    def _observed_discount(self, now, *, ending=False):
+        """Identify an existing manual discount without assuming ownership."""
+        scenes = [self.setting("scene_entity"), self.setting("discount_scene_entity")]
+        if (not self.tariff_enabled or not self._night_scenes(scenes)
+                or not all(self._scene_ok(s) for s in scenes)):
+            return None
+        try:
+            normal, stamp = (datetime.fromisoformat(self.hass.states.get(s).state) for s in scenes)
+            if normal.tzinfo is None or stamp.tzinfo is None:
+                return None
+            activated = stamp.timestamp()
+            window = self._window_id(stamp.astimezone(now.tzinfo))
+            current = self._window_id(now)
+            if (not window or not normal.timestamp() < activated <= now.timestamp()
+                    or window != current and not (ending and not current and now.timestamp()-activated < 86400)):
+                return None
+            # A reading from before scene activation cannot confirm its result.
+            for key in ("sensor.battery_max_discharge_power","sensor.ems_mode_selection_raw",
+                        "sensor.battery_forced_charge_discharge_cmd_raw"):
+                if self.hass.states.get(key).last_reported.timestamp() < activated:
+                    return None
+            return [normal.timestamp(), activated, window]
+        except (AttributeError, TypeError, ValueError, OverflowError):
+            return None
+
     async def _night_step(self, now):
         """One transition per confirmed state. Retain undo proof across restart."""
         owned = self._night_owner
@@ -222,14 +252,29 @@ class ForecastOwner:
             if self._lease and self._lease.get("checking"):
                 return actual==(low if want else high) and self._scene_until<=self.hass.loop.time()
             if not owned:
+                # Readback and an actual activation in this supplier window
+                # establish the existing manual state, never model ownership.
+                if self._manual_observation:
+                    if (actual != low or self._tariff_applied_mode != "discount"
+                            or self._manual_observation != self._observed_discount(now, ending=True)):
+                        self._manual_observation = None
+                        self._tariff_applied_mode = None
+                        return False
+                elif actual == low and self._tariff_applied_mode is None:
+                    self._manual_observation = self._observed_discount(now)
+                    if self._manual_observation:
+                        self._tariff_applied_mode = "discount"
                 if not want:
                     if self._tariff_applied_mode=="discount" and actual==low and self.tariff_enabled:
                         # A manual discount scene was already active at takeover.
                         owned = dict(before=low,command=high,window=self._lease["window"])
+                        if self._manual_observation:
+                            owned["observed"] = self._manual_observation
                     else:
                         return actual==high
                 else:
                     if actual==low and self._tariff_applied_mode=="discount":
+                        self.tariff_status="Solar · discount"
                         return True
                     if actual!=high:
                         return False
@@ -316,6 +361,13 @@ class ForecastOwner:
                 self._scene_retry=0.
             if self.hass.loop.time()<self._scene_retry:
                 return False
+            if (owned.get("observed") and not owned.get("attempted") and
+                    owned["observed"] != self._observed_discount(self._tariff_now(), ending=True)):
+                self._manual_observation = self._tariff_applied_mode = self._night_owner = None
+                self._policy_reason="scene_conflict"
+                await self.persist()
+                return False
+            self._manual_observation = None
             # A prepared journal alone does not establish ownership. Check
             # that a physical report at or after the call observed the result.
             owned["attempted"]=self._tariff_now().timestamp()
@@ -459,11 +511,40 @@ class ForecastOwner:
                                   and not self._lease.get("checking"))
         return True
 
+    def _display_outputs(self, current):
+        """Read only accepted decisions. Never use a saved switch as evidence."""
+        unknown = dict(grid=None, night=None, morning=None)
+        if (not self.paired_master or not current or self._model_cancel or self.forced
+                or not self._ready or self._resume_scene_pending or current.get("checking")):
+            return unknown, None
+        end = current["expires"]
+        active_morning = (self._policy_reason == "morning" and self._morning_owner
+                          and self.morning_status == "Solar · active"
+                          and self._morning_owner["revision"] == current["revision"])
+        if active_morning:
+            end = min(end, self._morning_owner["end"])
+            outputs = dict(grid=False, night=False, morning=True)
+        elif self._policy_reason != "verified" or self.model_status in ("restoring","error"):
+            return unknown, None
+        elif self._night_verified and not current["export"]:
+            outputs = dict(grid=False, night=current["night"], morning=False)
+        elif (current["export"] and self.model_status == "active" and self.model_revision
+              and self.model_target_w is not None and self.model_expires_at):
+            end = min(end, self.model_expires_at)
+            outputs = dict(grid=True, night=False, morning=False)
+        else:
+            return unknown, None
+        if end <= self._tariff_now().timestamp():
+            return unknown, None
+        return outputs, end
+
     def owner_display(self):
         current=self._lease
+        outputs, output_expiry = self._display_outputs(current)
         return dict(schema=1,paired=getattr(self._model_source(),"master_contract",None)==1,
                     owner="solar" if self.paired_master else "legacy" if self.model_enabled else "manual",
                     manual_grid=self.enabled,manual_night=self.tariff_enabled,manual_morning=self.morning_enabled,
+                    outputs=outputs, outputs_until=output_expiry, bms_limit=BMS_CURRENT_MAX_AGE,
                     grid=self.effective_grid,night=self.effective_night,morning=bool(self._morning_owner),
                     confirmed=self.morning_status=="Solar · active" and bool(self._morning_owner),
                     policy=self._policy_reason,window=current["window"] if current else None,
