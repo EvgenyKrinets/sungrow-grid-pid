@@ -2,6 +2,12 @@
 
 The latest stable release is documented in [GitHub Releases](https://github.com/EvgenyKrinets/sungrow-grid-pid/releases). This project retains the historical domain `sungrow_grid_pid` for upgrade compatibility.
 
+## v4.5.1 — Charge limit readback
+
+- **RU** Управление по модели принимает точное максимальное показание лимита зарядки, даже если шаг от минимума не попадает в максимум. Правила записи и восстановления сохранены.
+- **EN** Model Control accepts the exact maximum charge limit reported by HA even when the step from the minimum misses it. Command and restore values still follow the original grid.
+- **HE** בקרה לפי מודל מקבלת את הערך המרבי המדויק של מגבלת הטעינה המדווחת ב־HA גם כשצעדים מהערך המזערי אינם מגיעים אליו. כללי הכתיבה והשחזור נשמרו.
+
 ## v4.5.0 — Model Control status
 
 ### Русский

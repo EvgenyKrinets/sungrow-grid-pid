@@ -34,10 +34,18 @@ def _reading(state, unit, now=None, age=None):
     return value
 
 
-def _validate_limit(state, value):
-    lo, hi, step = (float(state.attributes[k]) for k in ("min", "max", "step"))
-    if (not all(map(math.isfinite, (lo, hi, step))) or not 0 <= lo <= value <= hi
-            or step <= 0 or abs(math.remainder(value - lo, step)) > 1e-6):
+def _validate_limit(state, value, *, readback=False):
+    """Allow the exact reported maximum only on reads. Writes stay on the min-based grid."""
+    metadata = tuple(state.attributes[k] for k in ("min", "max", "step"))
+    if any(isinstance(v, bool) for v in metadata):
+        raise ValueError("Invalid charging limit metadata")
+    lo, hi, step = map(float, metadata)
+    if (not all(map(math.isfinite, (lo, hi, step, value))) or not 0 <= lo <= value <= hi
+            or not 0 < step <= hi - lo):
+        raise ValueError("Invalid charging limit")
+    if readback and value == hi:
+        return
+    if abs(math.remainder(value - lo, step)) > 1e-6:
         raise ValueError("Invalid charging limit")
 
 
@@ -179,7 +187,7 @@ class ModelControl:
             raise ValueError("Invalid charge entity")
         state = self.hass.states.get(entity)
         value = _reading(state, "W")
-        _validate_limit(state, value)
+        _validate_limit(state, value, readback=True)
         return value
 
     def _check_model_power(self, now):
@@ -328,13 +336,24 @@ class ModelControl:
     async def _adjust_charge(self, entity, charge, desired, export):
         """Single existing PID write path. Journal only temporary adjustments."""
         target = self.model_target_w
+        before = self._model_journal
+        baseline = before["baseline"] if before else charge
+        if self.model_enabled:
+            # A readable maximum must not unlock a fallback write or become
+            # the undo value of a temporary adjustment we cannot restore.
+            try:
+                _validate_limit(self.hass.states.get(entity), baseline)
+            except ValueError:
+                if target is not None:
+                    self._model_state("write_failed")
+                self.status = "ERROR: charge adjustment failed"
+                return False
         if target is None or target == self.params["export_target"]:
             await self._write_charge(entity, desired)
             return True
-        before = self._model_journal
         _validate_limit(self.hass.states.get(entity), desired)
         self._model_journal = {
-            "entity_id": entity, "baseline": before["baseline"] if before else charge,
+            "entity_id": entity, "baseline": baseline,
             "previous": charge, "command": desired,
         }
         try:
@@ -355,6 +374,7 @@ class ModelControl:
                 await self.persist()
                 await self._release_model(reason if not plan else "waiting")
                 return False
+            _validate_limit(self.hass.states.get(entity), baseline)
             _validate_limit(self.hass.states.get(entity), desired)
             try:
                 await self._write_charge(entity, desired)

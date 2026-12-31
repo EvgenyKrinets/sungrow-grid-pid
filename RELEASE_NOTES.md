@@ -1,19 +1,19 @@
-## Sungrow Energy Manager 4.5.0
+## Sungrow Energy Manager 4.5.1
 
 ### Русский
 
-- **Управление по модели** вынесено в начало карточки под текущие показания. В блоке экспорта собраны цель, допуск, задержка и шаг.
-- Видны причина паузы, свежесть прогноза, заряд и резерв, базовая и действующая цель. Подтверждение версии плана и сверка лимита зарядки в HA показаны отдельно.
-- Для сверки планов обновите Solar Yield Forecast до 1.22.0. После обновления обеих интеграций перезапустите Home Assistant и обновите страницу. Правила управления, блокировки и сохранённые настройки не изменились.
+- Управление по модели принимает точное максимальное показание лимита зарядки, даже если шаг от минимума не попадает в максимум. Округления нет.
+- Команды и восстановление по-прежнему проверяются по шагу. Если исходный лимит нельзя восстановить, SEM пропускает изменение. Другие блокировки остаются в силе.
+- Обновите обе интеграции через HACS, перезапустите Home Assistant один раз и обновите страницу. Сохранённые настройки не меняются.
 
 ### English
 
-- **Model Control** now appears below current readings. The export target, dead band, delay and step stay together.
-- The panel shows the pause reason, forecast freshness, SOC, backup reserve and base and effective targets. Plan revision confirmation and the HA charge limit readback are separate.
-- Pair with Solar Yield Forecast 1.22.0 for plan verification. After updating both integrations, restart Home Assistant and refresh the page. Control policy, interlocks and saved settings are unchanged.
+- Model Control accepts the exact reported charge limit maximum even when the step from the minimum misses it. No rounding is applied.
+- Commands and restores must still follow the original grid. SEM skips an adjustment if it could not restore the initial limit. Other interlocks remain in effect.
+- Update both integrations in HACS, restart Home Assistant once and reload the page. Existing settings are preserved.
 
 ### עברית
 
-- **בקרה לפי מודל** מוצגת בראש הכרטיס מתחת למדידות. יעד היצוא, תחום הסטייה, ההשהיה והצעד מוצגים יחד.
-- הכרטיס מציג את סיבת ההשהיה, עדכניות התחזית, מצב הטעינה, הרזרבה ויעדי הבקרה. אישור גרסת התוכנית וקריאת מגבלת הטעינה ב־HA מוצגים בנפרד.
-- לאימות התוכנית עדכנו את Solar Yield Forecast לגרסה 1.22.0. לאחר עדכון שתי האינטגרציות הפעילו מחדש את Home Assistant ורעננו את הדף. כללי הבקרה, מנגנוני ההגנה וההגדרות נשמרו.
+- בקרה לפי מודל מקבלת את הקריאה המרבית המדויקת של מגבלת הטעינה גם אם הצעדים מהמינימום אינם מגיעים אליה. הקריאה נשמרת ללא עיגול.
+- פקודות ושחזור עדיין מחייבים התאמה לצעד. אם אי אפשר לשחזר את המגבלה המקורית, SEM מדלג על השינוי. יתר ההגנות נשמרות.
+- עדכנו את שתי האינטגרציות ב־HACS, הפעילו מחדש את Home Assistant פעם אחת ורעננו את הדף. ההגדרות נשמרות.
