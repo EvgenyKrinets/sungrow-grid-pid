@@ -14,7 +14,7 @@ const labels = {
 };
 
 // Keep the HA fixture in its original order. The model is the first UI section.
-const displayOrder=values=>[values[1],values[0],...values.slice(2)];
+const displayOrder=values=>[values[0],...values.slice(2)];
 async function checkModes(page, states) {
   const modes = await page.getByRole("switch").evaluateAll(buttons => buttons.map(button => {
     const track = button.querySelector(".track");
@@ -86,21 +86,17 @@ async function run(engine, executablePath, device) {
       await send(states);
       assert.equal(await page.locator(".header button").count(), 0);
       assert.equal(await page.locator("[data-day]").count(), 7);
-      assert.deepEqual(await page.locator(".section .line strong").allTextContents(), displayOrder(names));
+      assert.deepEqual(await page.locator(".section .line strong").allTextContents(), [names[1],...displayOrder(names)]);
       assert.equal(await page.locator("ha-card > .stats + .model + .grid-target .setting").count(),4);
       assert.equal(await page.locator(".grid-target .model").count(),0);
       assert.deepEqual(await modes.evaluateAll(items => items.map(b => b.getAttribute("aria-label"))), displayOrder(names));
       await checkModes(page, states);
-      // Cancelled model activation must send no command.
-      await page.evaluate(()=>{allow=false;confirmations.length=0;});
-      await modes.first().click();
-      assert.match(await page.evaluate(()=>confirmations[0]),{en:/until OFF/,ru:/до выключения/,he:/עד לכיבוי/}[lang]);
-      assert.equal(await page.evaluate(()=>calls.length),0);
-      await page.evaluate(()=>{allow=true;});
-
-      // Exercise both directions on each of the five switches.
+      // Ownership is selected only in Solar. No SEM service can be sent here.
+      assert.equal(await page.locator(".model button").count(),0);
+      assert.equal(await page.locator("[data-master]").textContent(),"OFF");
       for (let round = 0; round < 2; round++) {
         for (const [i, entity_id] of entities.entries()) {
+          if(i===1)continue;
           const button = page.locator('[data-switch="'+entity_id+'"]');
           const next = states[i] === "on" ? "off" : "on";
           if (device) await button.tap();
@@ -182,31 +178,26 @@ async function run(engine, executablePath, device) {
       for(const state of ["off","unknown","unavailable"]){
         await update(state);
         assert.equal(await target.textContent(),"");
-        assert.equal(await modes.first().getAttribute("aria-checked"),"false");
+        assert.equal(await page.locator("[data-master]").textContent(),state==="off"?"OFF":"—");
       }
       await page.setViewportSize(size);
-      // With no administrator rights, OFF cannot be enabled. ON remains stoppable.
-      await page.evaluate(lang=>publish(lang,["on","off"],null,false,true),lang);
-      assert.ok(await modes.first().isDisabled());
-      assert.match(await page.locator("[data-model-notice]").textContent(),{en:/administrator/,ru:/администратор/,he:/מנהל/}[lang]);
-      await page.evaluate(lang=>publish(lang,["on","on"],null,false,true),lang);
-      assert.ok(await modes.first().isEnabled());
-      assert.equal(await modes.first().textContent(),"ON");
-      await page.evaluate(()=>{confirmations.length=0;});
-      await modes.first().click();
-      assert.deepEqual(await page.evaluate(()=>calls.splice(0)),[["switch","turn_off",{entity_id:"switch.my_model"}]]);
-      assert.equal(await page.evaluate(()=>confirmations.length),0);
+      const dispatch={schema:1,paired:true,owner:"solar",policy:"verified",expires:Date.now()/1000+150,
+        grid:false,night:true,confirmed:false,manual_grid:true,manual_night:false,manual_morning:true};
+      await page.evaluate(([lang,display,dispatch])=>publish(lang,["on","on","off","on","off"],
+        {display:{...display,dispatch,grid:false},model_status:"paused",reason:"night"},true,true),[lang,display,dispatch]);
+      assert.equal(await page.locator("[data-master]").textContent(),"ON");
+      assert.match(await page.locator("[data-policy]").textContent(),/OFF \/ ON \/ OFF/);
+      assert.match(await page.locator("[data-saved]").textContent(),/ON \/ OFF \/ ON/);
+      assert.equal(await page.locator("[data-switch]:disabled").count(),3);
+      assert.ok(await page.locator('[data-entity="number.sem_export_target"]').isDisabled());
+      const imp=page.locator('[data-switch="switch.sem_import_control"]');
+      assert.ok(await imp.isEnabled());
+      await imp.click();
+      assert.deepEqual(await page.evaluate(()=>calls.splice(0)),[["switch","turn_on",{entity_id:"switch.sem_import_control"}]]);
       await page.evaluate(()=>pending.resolve());
-      await page.evaluate(lang=>publish(lang,["on","off"],null,true,true),lang);
-      await modes.first().click();
-      assert.deepEqual(await page.evaluate(()=>calls.splice(0)),[["switch","turn_on",{entity_id:"switch.my_model"}]]);
-      await page.evaluate(()=>pending.resolve());
-      await send(["on"]);
-      assert.ok(await modes.first().isDisabled());
-      assert.equal(await modes.first().textContent(),"—");
-      await send(["unknown", "unavailable"]); // Other three entities absent.
-      assert.equal(await page.locator("[data-switch]:disabled").count(), 5);
-      assert.deepEqual(await modes.allTextContents(), Array(5).fill("—"));
+      await send(["unknown", "unavailable"]);
+      assert.equal(await page.locator("[data-switch]:disabled").count(), 4);
+      assert.deepEqual(await modes.allTextContents(), Array(4).fill("—"));
       await send(["on", "off", "off", "on", "off"]);
       await modes.last().click();
       await page.evaluate(() => pending.reject(new Error("Missing no-battery-discharge scene")));
@@ -216,16 +207,16 @@ async function run(engine, executablePath, device) {
       assert.equal(await page.evaluate(() => calls.splice(0).length), 1);
     }
     // Replace the DOM during a pending request, then lose the entity.
-    await modes.nth(1).click();
+    await modes.first().click();
     await page.evaluate(() => publish("ru", ["on", "off", "off", "off"]));
-    assert.ok(await modes.nth(1).isDisabled());
+    assert.ok(await modes.first().isDisabled());
     await page.evaluate(() => publish("ru", ["unavailable", "off", "off", "off"]));
     await page.evaluate(() => pending.resolve());
-    assert.ok(await modes.nth(1).isDisabled());
-    assert.equal(await modes.nth(1).textContent(), "—");
+    assert.ok(await modes.first().isDisabled());
+    assert.equal(await modes.first().textContent(), "—");
     await page.evaluate(() => publish("ru", ["off", "off", "off", "off"]));
-    assert.ok(await modes.nth(1).isEnabled());
-    assert.equal(await modes.nth(1).textContent(), "OFF");
+    assert.ok(await modes.first().isEnabled());
+    assert.equal(await modes.first().textContent(), "OFF");
     assert.deepEqual(errors, []);
     console.log("PASS:", engine.name(), browser.version(), device ? "iPhone 14 emulation" : "desktop", "EN/RU/HE");
   } finally {

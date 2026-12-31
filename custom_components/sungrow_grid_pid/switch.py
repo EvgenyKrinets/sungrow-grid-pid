@@ -51,6 +51,8 @@ class ManagerSwitch(SwitchEntity, RestoreEntity):
             self.manager.enabled = saved
 
     async def async_turn_on(self, **kwargs):
+        if self.manager.paired_master:
+            raise ValueError("Switch off Model Control in Solar to edit the manual mode")
         if self.tariff:
             await self.manager.set_tariff(True)
         elif self.morning:
@@ -63,6 +65,8 @@ class ManagerSwitch(SwitchEntity, RestoreEntity):
         self.async_write_ha_state()
 
     async def async_turn_off(self, **kwargs):
+        if self.manager.paired_master:
+            raise ValueError("Switch off Model Control in Solar to edit the manual mode")
         if self.tariff:
             await self.manager.set_tariff(False)
         elif self.morning:
@@ -126,7 +130,7 @@ class ModelSwitch(SwitchEntity):
         """Report the loop's last target separately from the inverter's output."""
         manager = self.manager
         baseline = manager.params.get("export_target")
-        running = (manager.enabled and manager._ready and not manager.forced
+        running = (manager.effective_grid and manager._ready and not manager.forced
                    and not manager._resume_scene_pending and not manager._model_cancel
                    and manager.model_status not in ("restoring", "error", "waiting")
                    and manager.status.startswith("Grid Target:"))
@@ -149,7 +153,8 @@ class ModelSwitch(SwitchEntity):
         return {
             "revision": manager.model_revision,
             "charge_readback": readback,
-            "version": 1, "base_w": baseline, "grid": manager.enabled,
+            "version": 1, "base_w": baseline, "grid": manager.effective_grid,
+            "dispatch": manager.owner_display(),
             "running": bool(running), "solar": evidence,
             "restore_blocked": manager.model_enabled and manager.restore_blocked,
             "soc": manager.setting("soc_entity"),
@@ -192,6 +197,9 @@ class ModelSwitch(SwitchEntity):
         if user is None or not user.is_admin:
             from homeassistant.exceptions import HomeAssistantError
             raise HomeAssistantError("Only a Home Assistant administrator can enable model control")
+        if getattr(self.manager._model_source(),"master_contract",None)==1:
+            from homeassistant.exceptions import HomeAssistantError
+            raise HomeAssistantError("Enable model control in Solar Yield Forecast")
         await self.manager.set_model(True)
         self._publish()
 

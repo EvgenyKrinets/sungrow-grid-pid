@@ -1,7 +1,7 @@
 """Opt-in daily export target for SEM's existing controller.
 
 No forecast can request a service or change a saved parameter. The only
-persistent model state is the owner's preference and a charge-limit undo log.
+charge settings retained here are the owner's preference and exact undo log.
 """
 from __future__ import annotations
 
@@ -87,7 +87,7 @@ class ModelControl:
         target = plan.get("target_w")
         if self.model_target_w != target:
             self.direction, self.started = 0, None
-        if target is None or target == self.params["export_target"]:
+        if target is None or target == self.params["export_target"] and not self._lease:
             self._model_observed_charge = None
         self.model_status, self.model_reason = status, reason
         self.model_target_w = target
@@ -131,9 +131,18 @@ class ModelControl:
     def _model_input(self):
         if self.forced:
             return "forced", None
-        if not self.enabled:
+        if self.paired_master:
+            if not self._lease:
+                self._request_model()
+                return self._policy_reason, None
+            if not self._lease["export"]:
+                return "night", None
+            _, current = self._policy(self._tariff_now())
+            if current!=self._lease:
+                return "waiting",None
+        if not self.effective_grid:
             return "grid_off", None
-        if self.tariff_enabled and self._tariff_applied_mode != self._tariff_mode():
+        if self.tariff_enabled and not self._lease and self._tariff_applied_mode != self._tariff_mode():
             return "tariff", None
         if self.hass.loop.time() < self._model_pause_until:
             return "write_failed", None
@@ -162,6 +171,10 @@ class ModelControl:
                     or plan["version"] != contract):
                 return "invalid_plan", None
             cached = contract == 2 and plan.get("mode") == "cached"
+            if self.paired_master and (bool(self._lease.get("checking"))!=(plan.get("mode")=="checking")
+                    or plan.get("adaptive")!=1
+                    or plan.get("authorized_w")!=self._lease["permitted_w"]):
+                return "invalid_plan",None
             if cached:
                 if not self._valid_cached_source(plan, now, source):
                     return "invalid_plan", None
@@ -251,7 +264,7 @@ class ModelControl:
                 setting = _reading(self.hass.states.get("number.export_power_limit"), "W")
             except (TypeError, ValueError, AttributeError, OverflowError):
                 return False
-            if measured < cap or measured != setting or day.get("hold") is not self.tariff_enabled:
+            if measured < cap or measured != setting or day.get("hold") is not self.effective_night:
                 return False
         midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
         return (
@@ -311,11 +324,14 @@ class ModelControl:
                 if enabled:
                     if not self._model_journal:
                         self._model_state("forced" if self.forced else "waiting" if self.enabled else "grid_off")
-                        if self.enabled and not self.forced:
+                        if (self.enabled or self.paired_master) and not self.forced:
                             self._request_model()
                 else:
                     self._request_model()
                     await self._release_model(reason)
+                    self._lease=None
+                    if self._morning_owner or self._night_owner:
+                        await self._owner_step(self._tariff_now())
                 self.notify()
         finally:
             if not enabled:
@@ -368,6 +384,7 @@ class ModelControl:
     async def _manual_model_override(self):
         """The charge limit now belongs to the owner. Never undo that change."""
         self.model_enabled = False
+        self._lease = None
         self._model_journal = None
         self._model_retry = self._model_ack = 0
         self._model_state("manual")
@@ -403,9 +420,10 @@ class ModelControl:
         if not self.model_enabled:
             return True
         reason, plan = self._model_input()
-        if not plan or record and plan["target_w"] == plan["baseline_w"]:
+        if not plan or record and plan["target_w"] == plan["baseline_w"] and not self.paired_master:
             await self._release_model(reason if not plan else "waiting")
-            if record or not self.enabled:
+            if (record or not self.effective_grid or self._lease
+                    or self.paired_master and reason in ("telemetry","invalid_plan","waiting","scene_conflict")):
                 self.notify()
                 return False
             try:
@@ -468,7 +486,9 @@ class ModelControl:
                 return self._block_charge_adjustment()
             if self.setting("charge_entity") != entity or self._model_charge() != charge:
                 return False
-        if target is None or target == self.params["export_target"]:
+        if self._lease and (not self.paired_master or not self._bms or desired>self._bms["charge_w"]):
+            return False
+        if target is None or target == self.params["export_target"] and not self._lease:
             if self.model_enabled:
                 _validate_limit(self.hass.states.get(entity), desired)
             await self._write_charge(entity, desired)
@@ -498,7 +518,8 @@ class ModelControl:
                 await self.persist()
                 await self._release_model(reason if not plan else "waiting")
                 return False
-            if not self._restorable(entity, baseline):
+            if (not self._restorable(entity, baseline)
+                    or self._lease and (not self._bms or desired>self._bms["charge_w"])):
                 # A metadata change during Store.save cannot create ownership.
                 self._model_journal = before
                 await self.persist()

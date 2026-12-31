@@ -21,72 +21,39 @@ A Home Assistant integration for **stable solar export**, **grid import control*
 
 ---
 
-## Sungrow Energy Manager 4.7.0
+## Sungrow Energy Manager 4.8.0
 
 [Что нового · Release notes · מה חדש](RELEASE_NOTES.md)
 
 ### Русский
 
-SEM проверяет разрешённый предел и показания инвертора перед приёмом адаптивной цели Solar. Смена таких целей ограничена интервалом 15 минут. При проблемах с данными сохраняются штатные проверки, пауза и механизм восстановления. Ручные параметры, расписание и резерв остаются прежними.
+В SEM вместо второго тумблера видны владелец, подтверждённые решения и сохранённые ручные режимы. Управление включается администратором в **Solar → Оптимизация**. Экспорт, ночь и утро принимают решения Solar. Переключатель импорта, допуски и задержки остаются ручными.
 
-Обновите через HACS обе интеграции до Solar Yield Forecast 1.24.0 и Sungrow Energy Manager 4.7.0 и перезапустите Home Assistant. По умолчанию разрешённый экспорт в оптимизаторе равен нулю. Новая стратегия доступна для просмотра, прежний режим управления сохраняется. Положительное значение разрешает адаптивную цель только при включённом управлении по модели и успешных проверках. Сравнение на экране не включает управление, продажу утром или заряд от сети.
+Обновите через HACS обе интеграции до Solar Yield Forecast 1.25.0 и Sungrow Energy Manager 4.8.0 и перезапустите Home Assistant. **ON** разрешает автоматические действия при проверенном плане. **OFF** возвращает сохранённые ручные режимы. Настройки тарифа, допустимого экспорта, мощности разряда и резерва сохраняются. При нулевом разрешённом экспорте или неподтверждённом точном восстановлении лимита зарядки новые команды модели заблокированы.
 
-Для совместной работы обновите Solar Yield Forecast до 1.24.0 и Sungrow Energy Manager до 4.7.0. Если источник недоступен, при полном покрытии и свежих показаниях доступна только базовая цель, без новых продаж и принудительных разрядов по прогнозу. Через три часа с успешной проверки прогнозное управление приостанавливается. Со старой версией сохраняется 30-минутное ограничение.
+Для совместной работы обновите Solar Yield Forecast до 1.25.0 и Sungrow Energy Manager до 4.8.0. Если источник недоступен, при полном покрытии и свежих показаниях доступна только базовая цель, без новых продаж и принудительных разрядов по прогнозу. Через три часа с успешной проверки прогнозное управление приостанавливается. Со старой версией сохраняется 30-минутное ограничение.
 
 **Лимит зарядки.** SEM принимает точный максимум без округления. При включённом управлении по модели SEM пропустит изменение, если исходный лимит нельзя восстановить с заданным шагом.
 
-**Управление по модели** по умолчанию выключено. При сером **OFF** SEM работает по вашим настройкам, как и раньше. Зелёный **ON** разрешает использовать дневной план из [Solar Yield Forecast 1.24.0](https://github.com/EvgenyKrinets/solar-yield-forecast). Строка под тумблером показывает действующую цель, ожидание или причину паузы.
-
-Модель сравнивает варианты экспорта по прогнозу солнечной выработки, потреблению дома, тарифам, заряду и резерву батареи. SEM временно меняет цель для своего регулятора лимита зарядки. Штатная цель сохраняется. Модель не запускает заряд от сети, принудительную разрядку или продажу из батареи. Импорт и ночной тариф работают по прежним настройкам.
-
-**При ON новые утренние разрядки заблокированы даже на паузе.** Уже начатая разрядка завершается по правилам SEM. Без действующего плана остаётся штатная цель. При OFF снова действует обычное расписание. Ручная смена цели выключает модель.
-
-1. Для автоматического режима обновите через HACS обе интеграции до SEM 4.7.0 и Solar Yield Forecast 1.24.0 в одном Home Assistant. Перезапустите Home Assistant и обновите страницу панели. Оставьте по одной записи каждой интеграции.
-2. Проверьте датчики заряда и резерва в обеих интеграциях, расписание тарифа и часовой пояс. Запомните штатную цель экспорта.
-3. Днём при работающем «Контроле экспорта» включите модель от имени администратора и подтвердите блокировку новых утренних разрядок. Сверьте статус и рабочую цель. Откройте «Как работает план», чтобы увидеть расчётную разницу в ₪ за период до трёх дней. Фактическая экономия может отличаться.
-4. Переключите модель в OFF. Дождитесь завершения восстановления, проверьте штатную цель и утреннее расписание.
-
 ### English
 
-SEM checks the permitted limit and inverter readings before accepting a rolling target from Solar. Changes to these targets are spaced by 15 minutes. Existing validation, pause and recovery rules apply on invalid input. Manual settings, schedule and reserve are preserved.
+SEM displays ownership, confirmed decisions and saved manual modes. The administrator switch lives in **Solar → Optimization**. Solar supplies export, night and morning decisions. The import switch, dead bands, delays and protections stay independent.
 
-Update both integrations through HACS to Solar Yield Forecast 1.24.0 and Sungrow Energy Manager 4.7.0 and restart Home Assistant. Permitted export in Optimizer defaults to zero, keeping the new strategy in preview and preserving existing control. A positive value allows rolling targets only with Model Control enabled and all checks passed. Comparing scenarios never enables control, morning sales or grid charging.
+Update both integrations through HACS to Solar Yield Forecast 1.25.0 and Sungrow Energy Manager 4.8.0 and restart Home Assistant. **ON** authorizes verified automatic decisions. **OFF** restores manual preferences. The tariff, approved export limit, discharge power and backup reserve are preserved. Zero permitted export or an unverified exact charge-limit restore blocks new model commands.
 
-Pair Solar Yield Forecast 1.24.0 with Sungrow Energy Manager 4.7.0. During an outage only the base target is available with complete coverage and fresh readings. No new forecast sales or forced discharges are allowed. Forecast control pauses three hours after the last successful check. Older peers retain the 30-minute cutoff.
+Pair Solar Yield Forecast 1.25.0 with Sungrow Energy Manager 4.8.0. During an outage only the base target is available with complete coverage and fresh readings. No new forecast sales or forced discharges are allowed. Forecast control pauses three hours after the last successful check. Older peers retain the 30-minute cutoff.
 
 **Charge limit.** SEM reads the exact maximum without rounding. With Model Control on, it skips adjustments if the original limit cannot be restored using the configured step.
 
-**Model Control** defaults to gray **OFF**, leaving SEM on your existing settings. Green **ON** allows a daily plan from [Solar Yield Forecast 1.24.0](https://github.com/EvgenyKrinets/solar-yield-forecast). The line below the switch shows the active target, waiting state or reason for a pause.
-
-The model compares export choices using expected solar production, home use, tariffs, battery charge and reserve. SEM applies a temporary target through its existing charge limit controller. The saved target stays intact. The model requests no grid charging, forced discharge or battery sales. Import and Night Tariff keep their own settings.
-
-**ON blocks new scheduled morning discharges even while paused.** A discharge already running follows the usual SEM stop rules. Without a valid plan the base target applies. OFF restores normal scheduling. Editing the base target turns Model Control off.
-
-1. For automatic control, update both integrations through HACS to SEM 4.7.0 and Solar Yield Forecast 1.24.0 on the same Home Assistant instance. Restart Home Assistant and refresh the dashboard. Use one entry per integration.
-2. Check that both integrations use the same charge and reserve sensors, tariff schedule and time zone. Note the base export target.
-3. During daylight with Grid Target running, enable Model Control as an administrator and confirm the suspension of new morning discharges. Check the status and working target. Open **How the plan works** for the estimated difference in ₪ over up to three days. Actual savings may differ.
-4. Turn Model Control OFF. Allow restoration to finish, then verify the base target and morning schedule.
-
 ### עברית
 
-לפני אישור יעד דינמי מ־Solar, מערכת SEM בודקת את מגבלת היצוא המותרת ואת קריאות הממיר. מרווח שינוי היעד הוא 15 דקות. במקרה של נתונים שגויים נשמרים כללי הבדיקה, ההשהיה והשחזור הקיימים. ההגדרות הידניות, לוח הזמנים והרזרבה נשמרים.
+ב־SEM מוצגים הגורם השולט, החלטות מאומתות והמצבים הידניים השמורים. מתג המנהל נמצא במסך **Solar ← מיטוב**. המודל מספק החלטות ליצוא, ללילה ולבוקר. מתג היבוא, טווחי הסטייה, ההשהיות וההגנות נשארים ידניים.
 
-עדכנו דרך HACS את שתי האינטגרציות לגרסאות Solar Yield Forecast 1.24.0 ו־Sungrow Energy Manager 4.7.0 והפעילו מחדש את Home Assistant. ברירת המחדל ליצוא המותר במיטוב היא אפס. המצב החדש זמין לצפייה והבקרה הקיימת נשמרת. ערך חיובי מאפשר יעדים דינמיים רק כאשר הבקרה לפי מודל מופעלת וכל הבדיקות עברו בהצלחה. השוואת תרחישים אינה מפעילה בקרה, מכירה בבוקר או טעינה מהרשת.
+עדכנו דרך HACS לגרסאות Solar Yield Forecast 1.25.0 ו־Sungrow Energy Manager 4.8.0 והפעילו מחדש את Home Assistant. מצב **ON** מתיר החלטות אוטומטיות מאומתות. **OFF** מחזיר את המצבים הידניים השמורים. התעריף, מגבלת היצוא, הספק הפריקה והעתודה נשמרים. מגבלת יצוא מאושרת אפס או שחזור לא מאומת של מגבלת הטעינה חוסמים פקודות חדשות מהמודל.
 
-יש לעדכן יחד את Solar Yield Forecast לגרסה 1.24.0 ואת Sungrow Energy Manager לגרסה 4.7.0. בכשל של השירות ניתן להשתמש רק ביעד הבסיס עם כיסוי מלא וקריאות עדכניות, ללא מכירות חדשות או פריקות כפויות לפי התחזית. בקרת התחזית מושהית שלוש שעות אחרי הבדיקה המוצלחת האחרונה. בגרסאות ישנות נשמרת מגבלת 30 הדקות.
+יש לעדכן יחד את Solar Yield Forecast לגרסה 1.25.0 ואת Sungrow Energy Manager לגרסה 4.8.0. בכשל של השירות ניתן להשתמש רק ביעד הבסיס עם כיסוי מלא וקריאות עדכניות, ללא מכירות חדשות או פריקות כפויות לפי התחזית. בקרת התחזית מושהית שלוש שעות אחרי הבדיקה המוצלחת האחרונה. בגרסאות ישנות נשמרת מגבלת 30 הדקות.
 
 **מגבלת טעינה.** SEM מקבל את המקסימום המדויק ללא עיגול. כשהבקרה לפי מודל פועלת, שינוי יידחה אם לא ניתן לשחזר את המגבלה המקורית בצעד שנקבע.
-
-**בקרה לפי מודל** כבויה כברירת מחדל. במצב **OFF** אפור, SEM ממשיך לעבוד לפי ההגדרות הקיימות. מצב **ON** ירוק מאפשר שימוש בתוכנית יומית של [Solar Yield Forecast 1.24.0](https://github.com/EvgenyKrinets/solar-yield-forecast). השורה מתחת למתג מציגה את היעד הפעיל, המתנה או סיבת ההשהיה.
-
-המודל משווה יעדי ייצוא לפי תחזית הייצור הסולארי, צריכת הבית, התעריפים, מצב הטעינה והרזרבה. SEM מיישם יעד זמני באמצעות בקר מגבלת הטעינה הקיים. היעד הרגיל נשמר. המודל אינו מפעיל טעינה מהרשת, פריקה מאולצת או מכירה מהסוללה. הגדרות היבוא ותעריף הלילה נשמרות.
-
-**מצב ON חוסם הפעלה חדשה של פריקת בוקר גם בהשהיה.** פריקה שכבר החלה תסתיים לפי הכללים הרגילים של SEM. ללא תוכנית תקפה חל היעד הרגיל. מצב OFF מחזיר את לוח הזמנים הרגיל. עריכת היעד הרגיל מכבה את הבקרה לפי המודל.
-
-1. לבקרה אוטומטית עדכנו דרך HACS את SEM לגרסה 4.7.0 ואת Solar Yield Forecast לגרסה 1.24.0 באותה מערכת Home Assistant. הפעילו מחדש את Home Assistant ורעננו את לוח הבקרה. דרושה רשומה אחת לכל אינטגרציה.
-2. ודאו שבשתי האינטגרציות נבחרו אותם חיישני טעינה ורזרבה, אותו לוח תעריפים ואותו אזור זמן. רשמו את יעד הייצוא הרגיל.
-3. בשעות האור, כאשר בקרת הייצוא פעילה, הפעילו את הבקרה לפי המודל כמנהלי מערכת ואשרו את חסימתן של פריקות בוקר חדשות. בדקו את המצב ואת היעד הפעיל. פתחו את ״איך התוכנית פועלת״ להצגת ההפרש המשוער בשקלים לתקופה של עד שלושה ימים. החיסכון בפועל עשוי להשתנות.
-4. העבירו את מתג המודל למצב OFF. המתינו לסיום השחזור ובדקו את היעד הרגיל ואת לוח הזמנים של פריקת הבוקר.
 
 **Night Tariff** · [Русский](docs/night-tariff.ru.md) · [English](docs/night-tariff.md) · [עברית](docs/night-tariff.he.md)
 
@@ -111,15 +78,15 @@ This is a **Home Assistant control integration**, not an official Sungrow produc
 
 ## Model Control and the base export target
 
-The optional switch `switch.sem_model_control` lets an administrator authorize a temporary target for Grid Target. Existing installations start with Model Control off. After enabling it, a restart remembers the switch position. SEM waits for a newly validated plan before applying a model target. The normal Grid Target, Import Control and Night Tariff switches keep their independent settings.
+In a matched pair, the SEM switch entity provides state and emergency OFF. Only the administrator action in Solar can enable control. Older peers use the previous daytime protocol.
 
 **What changes?** Imagine a saved target of 10,000 W and a model target of 7,500 W. SEM can raise the maximum charging power sooner when solar production exceeds the lower target. A target of 0 W prioritizes charging from available surplus. It does not request an empty battery or guarantee zero export. The normal dead band, delay, step, battery and inverter limits still apply. The planner compares the saved target with 0%, 50%, 75% and 100% of the forecast integration’s export cap, within the supported range. If the estimated improvement does not exceed the daily switching threshold, the plan keeps the saved target.
 
 **What to check before enabling**
 
-- For a new installation add [Solar Yield Forecast](https://github.com/EvgenyKrinets/solar-yield-forecast) and [SEM](https://github.com/EvgenyKrinets/sungrow-grid-pid) as HACS custom integration repositories and configure both integrations under **Settings → Devices & Services**. Direct SEM operation works without the forecasting integration.
+- Install both integrations on the same Home Assistant instance. Check the permitted limit and confirm the configured scenes only perform the expected transitions.
 - Use matching SOC and reserve entities in percent. The forecast optimizer may inherit those selections from SEM. Check the local tariff schedule and time zone in both. The base target must be a multiple of 100 W up to the lower of 17,000 W and the forecast export cap.
-- Confirm the live export reading and charge limit are in watts. A stale or incomplete forecast, missing telemetry, insufficient SOC, a tariff mismatch or little expected sunlight can pause the plan. When inputs are unsafe the controller may also suspend charge adjustments.
+- Check W, V, A and °C readbacks. Review manual settings before enabling automatic actions. Export, import, reserve and battery safeguards remain in effect.
 - When testing, compare the saved target with the **active** target, then turn the model off. SEM checks whether it still controls the temporary charge limit before restoring it. If the limit was changed externally, SEM respects that change. Check the device if the status shows a restoration error. Disabling the model will not replay a missed morning run.
 
 **Diagnostics** in **Developer Tools → States** for `switch.sem_model_control`
@@ -132,6 +99,7 @@ The optional switch `switch.sem_model_control` lets an administrator authorize a
 | `reason` | Status or pause reason. The card translates it into English, Russian or Hebrew. |
 | `expires_at` | Unix timestamp in seconds when this plan needs renewal. |
 | `gain` | Estimated difference in ₪ from today's choice versus the saved target over a forecast horizon of up to three days. Zero when the plan retains the base target. |
+| `display.dispatch` | Owner, manual settings, temporary decisions, window, expiry and readback status. |
 
 ## Features
 
@@ -179,6 +147,8 @@ The delay is **identical in both directions**, by design. A changing export valu
 
 ## Morning Battery Discharge
 
+The following manual settings apply when Solar control is OFF. For automatic control see [the independent morning window](docs/live-status.md).
+
 Enable **Battery Morning Discharge** when you want the battery to reach a lower state of charge before daytime solar production.
 
 | Setting | Example | Description |
@@ -196,6 +166,8 @@ While forced discharge is active, you can change **Battery Forced Discharge Powe
 **Important:** Discharge only starts while the main **Grid Target** switch is on, and after a Home Assistant restart SEM restores the previous ON/OFF positions of both switches. When a scheduled attempt fails or is skipped, the status sensor records the reason, and changing the scheduled time allows another attempt. The schedule is not a substitute for battery or site electrical protection.
 
 ## Night Tariff Mode
+
+The calendar defines supplier eligibility in both modes. The manual switch below applies when model control is OFF or the system returns to its safe baseline.
 
 Put the battery to work when electricity is expensive, not during your discounted period. **Night Tariff Mode** activates the selected **Self-Consumption Mode (no battery discharge)** scene during the discount and **Self-Consumption Mode (max battery discharge)** outside it.
 
