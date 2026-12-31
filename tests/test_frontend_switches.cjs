@@ -183,6 +183,34 @@ async function run(engine, executablePath, device) {
       await page.setViewportSize(size);
       const dispatch={schema:1,paired:true,owner:"solar",policy:"verified",expires:Date.now()/1000+150,
         grid:false,night:true,confirmed:false,manual_grid:true,manual_night:false,manual_morning:true};
+      const night={...dispatch,night_verified:true,night_until:Date.now()/1000+120,night_window:"window"};
+      const report=(reason,details={},extra={})=>update("on",{model_status:"paused",reason,target_w:null,
+        display:{...display,grid:false,dispatch:{...night,...details},...extra}});
+      const sunlight={ru:/Дневной экспорт ждёт солнца/,en:/Daytime export awaits sunlight/,he:/יצוא בשעות היום ממתין לשמש/}[lang];
+      const policy=page.locator("[data-policy]");
+      await report("night",{expires:null});
+      assert.match(await status.textContent(),sunlight);
+      assert.doesNotMatch(await status.textContent(),/Пауза|Paused|השהיה/);
+      assert.match(await policy.textContent(),/OFF \/ ON \/ OFF/);
+      await report("night",{night_window:null,night:false});
+      assert.match(await status.textContent(),{ru:/Вне часов скидки/,en:/Outside discount hours/,he:/מחוץ לשעות ההנחה/}[lang]);
+      for(const problem of [{night_verified:false},{night_until:1},{night_window:null},{grid:true},{confirmed:true}]){
+        await report("night",problem);
+        assert.doesNotMatch(await status.textContent(),sunlight);
+        assert.doesNotMatch(await policy.textContent(),/OFF \/ ON \/ OFF/);
+      }
+      await report("night",{},{solar:{...display.solar,updated:1}});
+      assert.doesNotMatch(await status.textContent(),sunlight);
+      for(const telemetry_issue of ["bms_charge","bms_discharge"]){
+        await report("telemetry",{telemetry_issue,telemetry_problem:"stale",telemetry_age:541,telemetry_limit:90});
+        assert.match(await status.textContent(),/541.*90/);
+        assert.match(await status.textContent(),{ru:/Ждём опрос BMS/,en:/Waiting for a BMS reading/,he:/ממתינים לקריאת BMS/}[lang]);
+        assert.doesNotMatch(await policy.textContent(),/OFF \/ ON \/ OFF/);
+        assert.ok(await page.locator(".model").evaluate(el=>el.scrollWidth<=el.clientWidth));
+      }
+      await report("telemetry",{telemetry_issue:"reserve",telemetry_problem:"mismatch",telemetry_age:null,telemetry_limit:null});
+      assert.match(await status.textContent(),{ru:/показания расходятся/,en:/readings disagree/,he:/הקריאות אינן תואמות/}[lang]);
+      assert.doesNotMatch(await status.textContent(),/BMS|541|NaN|undefined|null/);
       await page.evaluate(([lang,display,dispatch])=>publish(lang,["on","on","off","on","off"],
         {display:{...display,dispatch,grid:false},model_status:"paused",reason:"night"},true,true),[lang,display,dispatch]);
       assert.equal(await page.locator("[data-master]").textContent(),"ON");

@@ -185,10 +185,15 @@ class ModelControl:
                 _LOGGER.warning("SEM rejected daily plan", exc_info=True)
             return "invalid_plan", None
         try:
-            soc = _reading(self.hass.states.get(self.setting("soc_entity")), "%", now, 600)
-            reserve = _reading(self.hass.states.get(self.setting("reserve_soc_entity")), "%")
+            if self.paired_master:
+                soc=self.telemetry_value(self.setting("soc_entity"),"%",now,600)
+                reserve=self.telemetry_value(self.setting("reserve_soc_entity"),"%",now,600)
+                self.telemetry_value(self.setting("charge_entity"),"W",now,600)
+            else:
+                soc = _reading(self.hass.states.get(self.setting("soc_entity")), "%", now, 600)
+                reserve = _reading(self.hass.states.get(self.setting("reserve_soc_entity")), "%")
             self._check_model_power(now)
-            if cached or plan.get("mode") == "checking" or plan.get("adaptive"):
+            if not self.paired_master and (cached or plan.get("mode") == "checking" or plan.get("adaptive")):
                 _reading(self.hass.states.get(self.setting("charge_entity")), "W", now, 600)
                 _reading(self.hass.states.get(self.setting("reserve_soc_entity")), "%", now, 600)
             if not 0 <= reserve <= soc <= 100 or reserve != plan["reserve_pct"]:
@@ -288,12 +293,16 @@ class ModelControl:
                 "number.battery_max_discharge_power"):
             raise ValueError("Invalid charge entity")
         state = self.hass.states.get(entity)
-        value = _reading(state, "W")
+        # Includes recovery before Solar is loaded and after the model is off.
+        value = (self.telemetry_value(entity, "W", self._tariff_now(), 600)
+                 if entity == "number.battery_max_charge_power" else _reading(state, "W"))
         _validate_limit(state, value, readback=True)
         return value
 
     def _check_model_power(self, now):
-        export = _reading(self.hass.states.get(self.setting("export_entity")), "W", now, 30)
+        entity=self.setting("export_entity")
+        export = (self.telemetry_value(entity,"W",now,30) if self.paired_master
+                  else _reading(self.hass.states.get(entity), "W", now, 30))
         if export < 0:
             raise ValueError("Expected non-negative export")
         return export, self._model_charge()
@@ -422,8 +431,12 @@ class ModelControl:
         reason, plan = self._model_input()
         if not plan or record and plan["target_w"] == plan["baseline_w"] and not self.paired_master:
             await self._release_model(reason if not plan else "waiting")
-            if (record or not self.effective_grid or self._lease
-                    or self.paired_master and reason in ("telemetry","invalid_plan","waiting","scene_conflict")):
+            if (record or not self.effective_grid or self._lease or self.paired_master
+                    or self._model_source() is None):
+                # No implicit daytime PID while the paired planner is waiting
+                # for a sample, outside daylight, restarting or disconnected.
+                self.status = "Grid Target: paused"
+                self.direction, self.started = 0, None
                 self.notify()
                 return False
             try:
@@ -477,6 +490,10 @@ class ModelControl:
     async def _adjust_charge(self, entity, charge, desired, export):
         """Single existing PID write path. Journal only temporary adjustments."""
         target = self.model_target_w
+        if self.model_enabled and (self.paired_master or self._model_source() is None):
+            if (target is None or not self._lease or not self._lease.get("export")
+                    or self._lease.get("night_only") or self._policy_reason!="verified"):
+                return False
         before = self._model_journal
         baseline = before["baseline"] if before else charge
         if self.model_enabled:
@@ -529,8 +546,12 @@ class ModelControl:
                 await self._write_charge(entity, desired)
             finally:
                 self._model_ack = self.hass.loop.time() + _ACK_SECONDS
-            if self._model_charge() == desired:
-                self._model_ack = 0
+            # Wait for the next tick if the number updated before Modbus.
+            try:
+                if self._model_charge() == desired:
+                    self._model_ack = 0
+            except ValueError:
+                pass
             return True
         except Exception:
             self._model_pause_until = self.hass.loop.time() + 30

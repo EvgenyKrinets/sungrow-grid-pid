@@ -12,6 +12,7 @@ from homeassistant.helpers.storage import Store
 from .tariff import is_discount_time, schedule_snapshot
 from .import_control import next_limit
 from .model_control import ModelControl
+from .telemetry import Telemetry
 from .forecast_owner import ForecastOwner
 
 _LOGGER = logging.getLogger(__name__)
@@ -34,6 +35,7 @@ class EnergyManager(ForecastOwner, ModelControl):
 
     def __init__(self, hass, entry):
         self.hass, self.entry = hass, entry
+        self._telemetry = Telemetry(hass)
         self.enabled = False
         self.morning_enabled = False
         self.tariff_enabled = False
@@ -91,6 +93,7 @@ class EnergyManager(ForecastOwner, ModelControl):
             "enabled": self.enabled,
             "model_enabled": self.model_enabled,
             "model_journal": self._model_journal,
+            "solar_master": self._had_master or self.paired_master,
             "solar_morning": self._morning_owner,
             "solar_morning_seen": self._morning_seen,
             "solar_night": self._night_owner,
@@ -512,7 +515,7 @@ class EnergyManager(ForecastOwner, ModelControl):
                     self.tariff_status = "Paused: Morning Forced Discharge has priority"
                 self.morning_status = "Resumed: monitoring forced discharge after HA restart"
         elif (self._morning_owner or self._night_owner or self.paired_master
-              or self.model_enabled and not self._model_source() and self._window_seen):
+              or self.model_enabled and not self._model_source()):
             # Never reissue a forecast scene on startup. Let verified telemetry
             # and the persisted ownership record drive recovery on the next tick.
             self.status="Waiting for Solar"
@@ -685,6 +688,7 @@ class EnergyManager(ForecastOwner, ModelControl):
             await self._tick_impl(_now)
 
     async def _tick_impl(self, _now):
+        self._telemetry.observe()
         if not self._ready:
             return
         if not self.enabled and self.forced:
@@ -744,6 +748,9 @@ class EnergyManager(ForecastOwner, ModelControl):
                 return
 
         if not await self._owner_step(now):
+            if self.model_enabled:
+                self.direction, self.started = 0, None
+                self.status = "Grid Target: paused"
             await self._release_model(self._policy_reason)
             if not self._morning_owner and self.hass.loop.time()>=self._scene_until:
                 await self._tick_import()
@@ -811,7 +818,10 @@ class EnergyManager(ForecastOwner, ModelControl):
                         if not await self._adjust_charge(charge_entity, charge, desired, export):
                             self.notify()
                             return
-                        self.status = f"Grid Target: charge set to {desired:.0f} W"
+                        if self.model_enabled or charge_entity == "number.battery_max_charge_power":
+                            self.status = f"Grid Target: charge requested {desired:.0f} W"
+                        else:
+                            self.status = f"Grid Target: charge set to {desired:.0f} W"
                     except Exception:
                         _LOGGER.exception("Charge power adjustment failed")
                         self.status = "ERROR: charge adjustment failed"
