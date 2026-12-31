@@ -190,6 +190,134 @@ class ModelControlTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIsNone(self.m.model_target_w)
         self.assertFalse(self.calls)
 
+    def maximum_limit(self):
+        charge = self.states["number.charge"]
+        charge.attributes.update(min=10, max=25000, step=100)
+        charge.state = "25000"
+        return charge
+
+    async def test_limit_readback_endpoints_grid_and_invalid_values(self):
+        charge = self.maximum_limit()
+        for value in (10, 110, 1510, 24910, 25000):
+            with self.subTest(value=value):
+                charge.state = str(value)
+                self.assertEqual(self.m._model_charge(), value)
+                self.assertEqual(charge.state, str(value))
+        for value in (9.9999, 11, 1000, 24999.9999, 25000.0001, 25010,
+                      "nan", "inf", "-inf", "unavailable", "unknown", None):
+            with self.subTest(value=value):
+                charge.state = value if value is None else str(value)
+                self.assertEqual(self.m._model_input(), ("telemetry", None))
+        del self.states["number.charge"]
+        self.assertEqual(self.m._model_input(), ("telemetry", None))
+
+    async def test_maximum_requires_valid_metadata(self):
+        charge = self.maximum_limit()
+        for key in ("min", "max", "step"):
+            with self.subTest(missing=key), patch.dict(charge.attributes):
+                del charge.attributes[key]
+                self.assertEqual(self.m._model_input(), ("telemetry", None))
+            for bad in (None, True, "bad", float("inf"), -float("inf"), float("nan"), -1):
+                with self.subTest(key=key, bad=bad), patch.dict(charge.attributes, {key: bad}):
+                    self.assertEqual(self.m._model_input(), ("telemetry", None))
+        for attrs in ({"step": 0}, {"min": 25001}, {"min": 25000}, {"step": 25000},
+                      {"restored": True}, {"unit_of_measurement": "kW"}):
+            with self.subTest(attrs=attrs), patch.dict(charge.attributes, attrs):
+                self.assertEqual(self.m._model_input(), ("telemetry", None))
+
+    async def test_maximum_readback_allows_plan_but_preserves_other_interlocks(self):
+        charge = self.maximum_limit()
+        self.plan["baseline_w"] = self.m.params["export_target"] = 2000
+        self.states["sensor.export"].state = "7300"
+        self.plan["revision"] = "c" * 32
+        await self.activate()
+        switch = switch_module.ModelSwitch(self.m)
+        attrs = switch.extra_state_attributes
+        self.assertEqual((attrs["model_status"], attrs["target_w"]), ("active", 0))
+        self.assertEqual(attrs["display"]["revision"], self.plan["revision"])
+        self.assertIsNone(attrs["display"]["charge_readback"])
+        self.assertEqual(self.m.status, "Grid Target: charge at maximum")
+        for entity, age in (("sensor.export", 30), ("sensor.soc", 600)):
+            with self.subTest(entity=entity), patch.object(
+                    self.states[entity], "last_reported", self.now - timedelta(seconds=age)):
+                self.assertEqual(self.m._model_input()[0], "active")
+                self.states[entity].last_reported -= timedelta(seconds=1)
+                await self.m.tick(None)
+                self.assertEqual(self.m.model_reason, "telemetry")
+                self.assertIsNone(self.m.model_target_w)
+        with patch.object(self.states["number.reserve"], "state", "21"):
+            await self.m.tick(None)
+            self.assertEqual(self.m.model_reason, "telemetry")
+        with patch.dict(self.plan, expires_at=self.now.timestamp()):
+            await self.m.tick(None)
+            self.assertEqual(self.m.model_reason, "invalid_plan")
+        self.plan = None
+        for reason in ("weather", "battery", "tariff"):
+            self.planner.control_reason = reason
+            await self.m.tick(None)
+            self.assertEqual((self.m.model_status, self.m.model_reason), ("paused", reason))
+            self.assertIsNone(self.m.model_target_w)
+        self.assertEqual(charge.state, "25000")
+        self.assertFalse(self.calls)
+
+    async def test_maximum_is_not_a_write_or_restore_permission(self):
+        charge = self.maximum_limit()
+        charge.state = "24910"
+        self.m.params["delay"] = 60
+        await self.activate()
+        with self.assertRaises(ValueError):
+            await self.m._adjust_charge("number.charge", 24910, 25000, 5000)
+        self.assertIsNone(self.m._model_journal)
+        self.m._model_journal = dict(entity_id="number.charge", baseline=25000,
+                                     previous=24910, command=24910)
+        with self.assertLogs(level="WARNING"):
+            await self.m.set_model(False)
+        self.assertEqual(self.m.model_reason, "write_failed")
+        self.assertIsNotNone(self.m._model_journal)
+        self.assertFalse(self.calls)
+
+    async def test_cannot_lower_a_limit_we_could_not_restore(self):
+        charge = self.maximum_limit()
+        self.plan["target_w"] = 15000
+        await self.activate()
+        self.assertEqual(self.m.model_reason, "write_failed")
+        self.assertIsNone(self.m._model_journal)
+        self.assertIsNone(self.hass.persisted[STORE_KEY]["model_journal"])
+        self.plan = None
+        self.planner.control_reason = "weather"
+        await self.m.tick(None)
+        self.assertEqual(self.m.model_reason, "weather")
+        self.assertFalse(self.calls)
+        self.assertEqual(charge.state, "25000")
+
+    async def test_grid_aligned_limit_still_adjusts_and_restores(self):
+        charge = self.maximum_limit()
+        charge.state = "24910"
+        self.plan["target_w"] = 15000
+        await self.activate()
+        await self.m.set_model(False)
+        self.assertEqual(self.values(), [21910, 24910])
+
+    async def test_recheck_restore_grid_after_store_yields(self):
+        charge = self.maximum_limit()
+        charge.attributes["step"] = 10
+        self.plan["target_w"] = 15000
+        self.m.params["charge_gain"] = 2990  # 22010 stays valid on both grids
+        await self.m.set_model(True)
+        save = self.m.persist
+
+        async def change_step():
+            await save()
+            charge.attributes["step"] = 100
+
+        with patch.object(self.m, "persist", change_step), self.assertLogs(level="ERROR"):
+            await self.m.tick(None)
+        self.assertEqual(self.m.model_reason, "write_failed")
+        await self.m.tick(None)
+        self.assertFalse(self.calls)
+        self.assertIsNone(self.m._model_journal)
+        self.assertEqual(charge.state, "25000")
+
     async def test_invalid_telemetry_and_units_block_model(self):
         self.m.params["delay"] = 10
         await self.m.set_model(True)
