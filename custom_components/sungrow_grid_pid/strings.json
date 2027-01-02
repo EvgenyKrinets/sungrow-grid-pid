@@ -12,7 +12,9 @@
           "reserve_soc_entity": "Battery Reserved SoC for Backup entity (%)",
           "forced_scene_entity": "Battery Forced Discharge scene",
           "forced_power_entity": "Battery forced charge/discharge power control (W)",
-          "discount_scene_entity": "Night tariff — no battery discharge scene"
+          "discount_scene_entity": "Night tariff — no battery discharge scene",
+          "ramp_w_min": "Automatic charge ramp (W/min)",
+          "configure_sources": "Review inverter and BMS sensors"
         },
         "data_description": {
           "export_entity": "Live power being exported to the grid, in watts. Grid Target uses this value to decide when to change the battery charging limit.",
@@ -22,7 +24,9 @@
           "reserve_soc_entity": "Actual Sungrow Battery Reserved SoC for Backup value. The controller stops forced discharge when the battery reaches this percentage.",
           "forced_scene_entity": "Scene that puts the inverter into Battery Forced Discharge mode. Only used by the optional morning discharge schedule.",
           "forced_power_entity": "Writable number entity for Battery forced charge discharge power. The controller sets this value before activating the forced discharge scene.",
-          "discount_scene_entity": "Select Self-Consumption Mode (no battery discharge). This scene is activated during configured discounted night hours; verify it really prevents battery discharge. The normal scene is used outside the discount."
+          "discount_scene_entity": "Select Self-Consumption Mode (no battery discharge). This scene is activated during configured discounted night hours; verify it really prevents battery discharge. The normal scene is used outside the discount.",
+          "ramp_w_min": "For surplus control. At 200 W/min, a 100 W increment takes 30 seconds.",
+          "configure_sources": "Standard sources are detected automatically. Select this to review or replace them."
         }
       },
       "remove": {
@@ -30,6 +34,30 @@
         "description": "An existing Sungrow Energy Manager configuration entry was found, even if it is hidden from the integration list. Confirm removal of the entry and its entities. Other integrations will not be affected.",
         "data": {
           "confirm": "Yes, remove Sungrow Energy Manager"
+        }
+      },
+      "sources": {
+        "title": "Inverter and BMS readings",
+        "description": "Choose readings from one inverter. Use independent register sensors for readback. Leave blank for automatic detection. Actual charge power helps trim an idle overnight limit. Missing required readings block the related operation.",
+        "data": {
+          "battery_charging_power": "Actual charging power (W or kW, positive)",
+          "battery_temperature": "Battery temperature (°C)",
+          "battery_voltage": "Battery voltage (V)",
+          "bms_max_charging_current": "BMS charge current limit (A)",
+          "bms_max_discharging_current": "BMS discharge current limit (A)",
+          "export_power_raw": "Signed grid power (export positive, W)",
+          "charge_readback": "Charge limit readback (W)",
+          "reserve_readback": "Backup reserve readback (%)",
+          "export_limit_enabled": "Export limit enabled",
+          "export_limit_number": "Inverter export limit setting (W)",
+          "export_limit_readback": "Export limit readback (W)",
+          "discharge_readback": "Discharge limit readback (W)",
+          "ems_mode_selection_raw": "EMS mode code",
+          "forced_command_raw": "Forced charge or discharge command code",
+          "battery_min_soc": "Inverter minimum SOC (%)",
+          "forced_readback": "Forced power readback (W)",
+          "total_battery_charge_from_pv": "Lifetime charge from PV (kWh)",
+          "total_battery_charge": "Lifetime total charge (kWh)"
         }
       }
     },
@@ -42,7 +70,11 @@
       "entity_not_found": "Entity not found",
       "entity_unavailable": "Entity unavailable",
       "entity_not_numeric": "Sensor is not numeric",
-      "charge_range": "Invalid charge control range: max must be greater than min"
+      "charge_range": "Invalid charge control range: max must be greater than min",
+      "duplicate_source": "Select independent sources",
+      "wrong_source": "This sensor has another role",
+      "wrong_unit": "Check the unit shown in the label",
+      "invalid_rate": "Use 100–1000 W/min in steps of 100"
     }
   },
   "options": {
@@ -58,7 +90,9 @@
           "reserve_soc_entity": "Battery Reserved SoC for Backup entity (%)",
           "forced_scene_entity": "Battery Forced Discharge scene",
           "forced_power_entity": "Battery forced charge/discharge power control (W)",
-          "discount_scene_entity": "Night tariff — no battery discharge scene"
+          "discount_scene_entity": "Night tariff — no battery discharge scene",
+          "ramp_w_min": "Automatic charge ramp (W/min)",
+          "configure_sources": "Review inverter and BMS sensors"
         },
         "data_description": {
           "export_entity": "Live power being exported to the grid, in watts. Grid Target uses this value to decide when to change the battery charging limit.",
@@ -68,7 +102,33 @@
           "reserve_soc_entity": "Actual Sungrow Battery Reserved SoC for Backup value. The controller stops forced discharge when the battery reaches this percentage.",
           "forced_scene_entity": "Scene that puts the inverter into Battery Forced Discharge mode. Only used by the optional morning discharge schedule.",
           "forced_power_entity": "Writable number entity for Battery forced charge discharge power. The controller sets this value before activating the forced discharge scene.",
-          "discount_scene_entity": "Select Self-Consumption Mode (no battery discharge). This scene is activated during configured discounted night hours; verify it really prevents battery discharge. The normal scene is used outside the discount."
+          "discount_scene_entity": "Select Self-Consumption Mode (no battery discharge). This scene is activated during configured discounted night hours; verify it really prevents battery discharge. The normal scene is used outside the discount.",
+          "ramp_w_min": "For surplus control. At 200 W/min, a 100 W increment takes 30 seconds.",
+          "configure_sources": "Standard sources are detected automatically. Select this to review or replace them."
+        }
+      },
+      "sources": {
+        "title": "Inverter and BMS readings",
+        "description": "Choose readings from one inverter. Use independent register sensors for readback. Leave blank for automatic detection. Actual charge power helps trim an idle overnight limit. Missing required readings block the related operation.",
+        "data": {
+          "battery_charging_power": "Actual charging power (W or kW, positive)",
+          "battery_temperature": "Battery temperature (°C)",
+          "battery_voltage": "Battery voltage (V)",
+          "bms_max_charging_current": "BMS charge current limit (A)",
+          "bms_max_discharging_current": "BMS discharge current limit (A)",
+          "export_power_raw": "Signed grid power (export positive, W)",
+          "charge_readback": "Charge limit readback (W)",
+          "reserve_readback": "Backup reserve readback (%)",
+          "export_limit_enabled": "Export limit enabled",
+          "export_limit_number": "Inverter export limit setting (W)",
+          "export_limit_readback": "Export limit readback (W)",
+          "discharge_readback": "Discharge limit readback (W)",
+          "ems_mode_selection_raw": "EMS mode code",
+          "forced_command_raw": "Forced charge or discharge command code",
+          "battery_min_soc": "Inverter minimum SOC (%)",
+          "forced_readback": "Forced power readback (W)",
+          "total_battery_charge_from_pv": "Lifetime charge from PV (kWh)",
+          "total_battery_charge": "Lifetime total charge (kWh)"
         }
       }
     },
@@ -76,7 +136,11 @@
       "entity_not_found": "Entity not found",
       "entity_unavailable": "Entity unavailable",
       "entity_not_numeric": "Sensor is not numeric",
-      "charge_range": "Invalid charge control range: max must be greater than min"
+      "charge_range": "Invalid charge control range: max must be greater than min",
+      "duplicate_source": "Select independent sources",
+      "wrong_source": "This sensor has another role",
+      "wrong_unit": "Check the unit shown in the label",
+      "invalid_rate": "Use 100–1000 W/min in steps of 100"
     }
   }
 }

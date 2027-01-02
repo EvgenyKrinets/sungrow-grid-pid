@@ -81,6 +81,50 @@ class ManagerStatusSensor(SensorEntity):
         self.async_write_ha_state()
 
 
+class ActiveExportTarget(SensorEntity):
+    """Record the accepted automatic target separately from the manual number."""
+
+    _attr_name = "SEM Active Export Target"
+    _attr_unique_id = "sungrow_energy_manager_active_export_target"
+    _attr_native_unit_of_measurement = "W"
+    _attr_should_poll = False
+    _attr_icon = "mdi:transmission-tower-export"
+
+    def __init__(self, manager):
+        self.entity_id = "sensor.sem_active_export_target"
+        self.manager = manager
+        self._last = None
+
+    @property
+    def native_value(self):
+        m = self.manager
+        if (m.model_enabled and m.model_status == "active" and not m._holding_charge
+                and m.model_expires_at and m._tariff_now().timestamp() < m.model_expires_at):
+            return m.model_target_w
+        return None
+
+    @property
+    def extra_state_attributes(self):
+        m = self.manager
+        return {"reason": "holding" if m._holding_charge else m.model_reason,
+                "policy": m._policy_reason, "ramp_w_min": m.ramp_w_min if m._surplus else None,
+                "charging_power": m.source_id("sensor.battery_charging_power"),
+                "feedback_available": m._charge_feedback() is not None,
+                "telemetry_issue": m._telemetry_error.get("telemetry_issue") if m._policy_reason=="telemetry" else None}
+
+    async def async_added_to_hass(self):
+        await super().async_added_to_hass()
+        self.manager.add_listener(self._notify)
+        self.async_on_remove(lambda: self.manager.listeners.remove(self._notify))
+
+    @callback
+    def _notify(self):
+        current = self.native_value, self.extra_state_attributes
+        if current != self._last:
+            self._last = current
+            self.async_write_ha_state()
+
+
 class MorningDischargeStatusSensor(SensorEntity):
     _attr_name = "SEM Morning Discharge Status"
     _attr_unique_id = "sungrow_energy_manager_morning_status"
@@ -160,6 +204,7 @@ async def async_setup_entry(hass, entry, async_add_entities) -> None:
         ImportSensor(hass.data[DOMAIN][entry.entry_id]),
         ImportSensor(hass.data[DOMAIN][entry.entry_id], True),
         ChargeHistorySensor(hass, charge),
+        ActiveExportTarget(hass.data[DOMAIN][entry.entry_id]),
         ManagerStatusSensor(hass.data[DOMAIN][entry.entry_id]),
         MorningDischargeStatusSensor(hass.data[DOMAIN][entry.entry_id]),
         NightTariffStatusSensor(hass.data[DOMAIN][entry.entry_id]),

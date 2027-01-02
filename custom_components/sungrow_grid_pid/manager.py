@@ -35,7 +35,10 @@ class EnergyManager(ForecastOwner, ModelControl):
 
     def __init__(self, hass, entry):
         self.hass, self.entry = hass, entry
-        self._telemetry = Telemetry(hass)
+        options = {**entry.data, **entry.options}
+        self._telemetry = Telemetry(hass, options)
+        rate = options.get("ramp_w_min", 200)
+        self.ramp_w_min = rate if type(rate) in (int, float) and 100 <= rate <= 1000 else 200
         self.enabled = False
         self.morning_enabled = False
         self.tariff_enabled = False
@@ -110,9 +113,21 @@ class EnergyManager(ForecastOwner, ModelControl):
             "last_run_time": self.last_run_time,
         })
 
+    def source_id(self, key):
+        return self._telemetry.source_id(key)
+
     def setting(self, name):
         configured = self.entry.options.get(name, self.entry.data.get(name, ""))
-        if configured or name != "discount_scene_entity":
+        if not configured and name in ("soc_entity", "reserve_soc_entity") and name not in self.entry.options:
+            default = "sensor.battery_level" if name == "soc_entity" else "number.battery_reserved_soc_for_backup"
+            candidate = self.source_id(default)
+            if self.hass.states.get(candidate):
+                try:
+                    self._telemetry._identity(default)
+                    return candidate
+                except ValueError:
+                    pass
+        if configured or name != "discount_scene_entity" or name in self.entry.options:
             return configured
         # Existing Sungrow scene can be activated manually in Home Assistant.
         # Find it by its exact friendly name; do not guess an entity ID or
@@ -791,6 +806,31 @@ class EnergyManager(ForecastOwner, ModelControl):
         charge_min = float(charge_state.attributes.get("min", 0))
         charge_max = float(charge_state.attributes.get("max", 25000))
         charge_step = float(charge_state.attributes.get("step", 1)) or 1
+        finish_probing = False
+        gain, delay = self.params["charge_gain"], self.params["delay"]
+        if self._surplus:
+            gain, delay = self._ramp(charge_step)
+            direction, charge_max, finish_probing = self._surplus_step(
+                export, charge, charge_min, charge_max, charge_step
+            )
+            # Hard BMS cuts take priority. A takeover can trim unused headroom
+            # after observing actual charging. All normal changes are rate limited.
+            idle = self._idle_ceiling(now, charge, charge_min, charge_step)
+            if charge > charge_max or idle is not None and idle < charge:
+                limit = min(charge_max, idle) if idle is not None else charge_max
+                if limit <= self._bms["charge_w"]:
+                    try:
+                        if await self._adjust_charge(charge_entity, charge, limit, export,
+                                                     trim_idle=charge <= charge_max):
+                            self._last_adjustment = now
+                            self._new_surplus = False
+                            self.status = f"Grid Target: charge requested {limit:.0f} W"
+                    except Exception:
+                        _LOGGER.exception("Cannot apply charge ceiling")
+                        self.status = "ERROR: charge adjustment failed"
+                self.direction, self.started = 0, None
+                self.notify()
+                return
         at_limit = (
             (direction > 0 and charge >= charge_max - charge_step / 2)
             or (direction < 0 and charge <= charge_min + charge_step / 2)
@@ -809,20 +849,25 @@ class EnergyManager(ForecastOwner, ModelControl):
             self.status = "Grid Target: within dead band"
         elif self.started is not None:
             elapsed = (now - self.started).total_seconds()
-            remaining = max(0, self.params["delay"] - elapsed)
+            if self._surplus and self._last_adjustment is not None:
+                elapsed = min(elapsed, (now - self._last_adjustment).total_seconds())
+            remaining = max(0, delay - elapsed)
             self.status = f"Grid Target: {'increase' if direction > 0 else 'decrease'} in {remaining:.0f}s"
-            if elapsed >= self.params["delay"]:
-                state = self.hass.states.get(charge_entity)
-                lo = float(state.attributes.get("min", 0))
-                hi = float(state.attributes.get("max", 25000))
-                step = float(state.attributes.get("step", 1)) or 1
-                desired = max(lo, min(hi, charge + direction * self.params["charge_gain"]))
+            if elapsed >= delay:
+                lo, hi, step = charge_min, charge_max, charge_step
+                desired = max(lo, min(hi, charge + direction * gain))
                 desired = max(lo, min(hi, lo + round((desired - lo) / step) * step))
                 if desired != charge:
                     try:
                         if not await self._adjust_charge(charge_entity, charge, desired, export):
                             self.notify()
                             return
+                        if self._surplus:
+                            self._last_adjustment = now
+                        if self._surplus and target == self._physical_export_cap and direction > 0:
+                            self._last_clip_increase = self.model_revision
+                        if finish_probing:
+                            self._clip_locked_revision = self.model_revision
                         if self.model_enabled or charge_entity == "number.battery_max_charge_power":
                             self.status = f"Grid Target: charge requested {desired:.0f} W"
                         else:

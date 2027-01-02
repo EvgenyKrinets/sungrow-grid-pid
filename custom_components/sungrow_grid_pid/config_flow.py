@@ -4,7 +4,9 @@ from __future__ import annotations
 import math
 import voluptuous as vol
 from homeassistant import config_entries
-from homeassistant.helpers import selector
+from homeassistant.helpers import selector, entity_registry as er
+
+from .telemetry import INPUTS, source_id, invalid_sources
 
 from .const import DOMAIN
 
@@ -35,6 +37,14 @@ def _existing_suggestion(hass, key, values):
     explicit = values.get(key)
     if explicit:
         return explicit  # Existing user choices always win.
+    if key in values:  # A deliberately cleared choice stays empty.
+        return None
+    defaults = {"soc_entity": "sensor.battery_level", "reserve_soc_entity": "number.battery_reserved_soc_for_backup"}
+    if key in defaults:
+        candidate = source_id(er.async_get(hass), {}, defaults[key])
+        state = hass.states.get(candidate)
+        if state and state.attributes.get("unit_of_measurement") == "%":
+            return candidate
     allowed, label = FRIENDLY_DEFAULTS[key]
     domains = (allowed,) if isinstance(allowed, str) else allowed
     matches = [
@@ -49,9 +59,9 @@ def _existing_suggestion(hass, key, values):
 def schema(values, hass):
     """Build selectors with optional, verified suggestions from existing entities."""
     fields = {
-        vol.Required("export_entity", default=values.get("export_entity", DEFAULTS["export_entity"])):
+        vol.Required("export_entity", default=values.get("export_entity") or source_id(er.async_get(hass), {}, DEFAULTS["export_entity"])):
             selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor")),
-        vol.Required("charge_entity", default=values.get("charge_entity", DEFAULTS["charge_entity"])):
+        vol.Required("charge_entity", default=values.get("charge_entity") or source_id(er.async_get(hass), {}, DEFAULTS["charge_entity"])):
             selector.EntitySelector(selector.EntitySelectorConfig(domain="number")),
         vol.Required("scene_entity", default=values.get("scene_entity", DEFAULTS["scene_entity"])):
             selector.EntitySelector(selector.EntitySelectorConfig(domain="scene")),
@@ -70,6 +80,10 @@ def schema(values, hass):
         fields[marker] = selector.EntitySelector(
             selector.EntitySelectorConfig(domain=domains)
         )
+    fields[vol.Optional("ramp_w_min", default=values.get("ramp_w_min", 200))] = selector.NumberSelector(
+        selector.NumberSelectorConfig(min=100, max=1000, step=100, unit_of_measurement="W/min")
+    )
+    fields[vol.Optional("configure_sources", default=False)] = bool
     return vol.Schema(fields)
 
 
@@ -107,10 +121,63 @@ def verify(hass, values):
             errors[key] = "entity_not_found"
         elif value and hass.states.get(value) is None:
             errors[key] = "entity_not_found"
+    rate = values.get("ramp_w_min", 200)
+    if type(rate) not in (float, int) or not 100 <= rate <= 1000 or rate % 100:
+        errors["ramp_w_min"] = "invalid_rate"
     return errors
 
 
-class SungrowGridPidConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
+class SourceOptions:
+    """Shared optional second screen for install and upgrade. No HA writes."""
+
+    async def _finish_or_select(self, user_input, saved, title):
+        self._title = title
+        self._values = {**saved, **user_input}
+        for key in FRIENDLY_DEFAULTS:
+            self._values[key] = user_input.get(key) or ""
+        if self._values.get("verified_export_input") != self._values.get("export_entity"):
+            self._values.pop("verified_export_input", None)
+        if self._values.pop("configure_sources", False):
+            return await self.async_step_sources()
+        return self.async_create_entry(title=title, data=self._values)
+
+    async def async_step_sources(self, user_input=None):
+        registry = er.async_get(self.hass)
+        errors = {}
+        if user_input is not None:
+            updates = {key: user_input.get(key) or "" for key in INPUTS}
+            errors = invalid_sources(self.hass.states, {**self._values, **updates})
+            if not errors:
+                selected = self._values.get("export_entity")
+                signed = updates["export_power_raw"]
+                if (signed and selected != source_id(registry, {}, "sensor.export_power")
+                        and selected != signed):
+                    updates["verified_export_input"] = selected
+                else:
+                    updates["verified_export_input"] = ""
+                # Empty overrides resume auto-discovery, including a renamed source.
+                for key, (default, _) in INPUTS.items():
+                    if updates[key] == source_id(registry, {}, default):
+                        updates[key] = ""
+                return self.async_create_entry(title=self._title, data={**self._values, **updates})
+        fields = {}
+        for key, (default, units) in INPUTS.items():
+            selected = source_id(registry, self._values, default)
+            state = self.hass.states.get(selected)
+            if user_input is not None:
+                selected = user_input.get(key)
+            elif not self._values.get(key) and (
+                not state or units and state.attributes.get("unit_of_measurement") not in units
+            ):
+                selected = None
+            marker = (vol.Optional(key, description={"suggested_value": selected})
+                      if selected else vol.Optional(key))
+            fields[marker] = selector.EntitySelector(
+                selector.EntitySelectorConfig(domain=default.partition(".")[0]))
+        return self.async_show_form(step_id="sources", data_schema=vol.Schema(fields), errors=errors)
+
+
+class SungrowGridPidConfigFlow(SourceOptions, config_entries.ConfigFlow, domain=DOMAIN):
     VERSION = 4
 
     async def async_step_user(self, user_input=None):
@@ -119,7 +186,7 @@ class SungrowGridPidConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             errors = verify(self.hass, user_input)
             if not errors:
-                return self.async_create_entry(title="Sungrow Energy Manager", data=user_input)
+                return await self._finish_or_select(user_input, {}, "Sungrow Energy Manager")
             return self.async_show_form(step_id="user", data_schema=schema(user_input, self.hass), errors=errors)
         return self.async_show_form(step_id="user", data_schema=schema({}, self.hass))
 
@@ -139,12 +206,14 @@ class SungrowGridPidConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return SungrowGridPidOptionsFlow()
 
 
-class SungrowGridPidOptionsFlow(config_entries.OptionsFlow):
+class SungrowGridPidOptionsFlow(SourceOptions, config_entries.OptionsFlow):
     async def async_step_init(self, user_input=None):
         if user_input is not None:
             errors = verify(self.hass, user_input)
             if not errors:
-                return self.async_create_entry(title="", data=user_input)
+                return await self._finish_or_select(user_input, {
+                    **self.config_entry.data, **self.config_entry.options
+                }, "")
             return self.async_show_form(step_id="init", data_schema=schema(user_input, self.hass), errors=errors)
         return self.async_show_form(step_id="init", data_schema=schema({
             **self.config_entry.data, **self.config_entry.options
