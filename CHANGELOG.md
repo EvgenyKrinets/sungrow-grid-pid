@@ -2,6 +2,14 @@
 
 The latest stable release is documented in [GitHub Releases](https://github.com/EvgenyKrinets/sungrow-grid-pid/releases). This project retains the historical domain `sungrow_grid_pid` for upgrade compatibility.
 
+## v4.10.1 — 2027-01-02 · OFF / AUTO / ON
+
+**Русский** Тумблеры экспорта, утренней разрядки и ночного тарифа показывают, кто управляет каждой функцией. **OFF** слева и **ON** справа означают ручное управление в SEM. **AUTO** по центру означает, что управляет Solar Forecast. Под названием функции видно последнее подтверждённое решение. Например, **Solar Forecast · OFF** означает, что автоматика оставила функцию выключенной. Если подтверждения нет, рядом с **AUTO** появляется «Пауза». При потере связи вместо положения появляется прочерк.
+
+**English** The export, morning discharge and night tariff switches show who controls each function. **OFF** on the left and **ON** on the right indicate manual control in SEM. **AUTO** in the middle means Solar Forecast is in control. The line below each heading shows the confirmed decision. For example, **Solar Forecast · OFF** means the model has left that function off. Without a confirmed decision, **AUTO** stays visible and the note says “Paused”. A dash replaces the switch position if the connection is lost.
+
+**עברית** מתגי היצוא, פריקת הבוקר ותעריף הלילה מציגים מי שולט בכל פעולה. **OFF** משמאל ו־**ON** מימין מציינים שליטה ידנית ב־SEM. במצב **AUTO** שבמרכז, Solar Forecast מנהל את הפעולה. מתחת לכותרת מופיעה ההחלטה המאושרת. לדוגמה, **Solar Forecast · OFF** פירושו שהמודל השאיר את הפעולה כבויה. כשאין החלטה מאושרת, המתג נשאר במצב **AUTO** ומופיע הכיתוב ״בהשהיה״. בעת ניתוק מופיע מקף במקום מצב המתג.
+
 ## v4.10.0 — 2027-01-02 · Smooth surplus charging, sunset SOC and guided setup
 
 **Русский** По умолчанию SEM меняет лимит плавно, до **200 Вт/мин**. Для инвертора с шагом 100 Вт это один шаг за 30 секунд. Solar пересчитывает цель экспорта примерно каждые пять минут и при изменении условий. В истории Home Assistant доступен датчик `sensor.sem_active_export_target`. Solar рассчитывает, сколько мощности можно отдавать в сеть, чтобы оставшейся солнечной энергии хватило для дома и достижения цели к концу выработки. При слабом прогнозе зарядка может начаться утром. Утренняя продажа из батареи возможна только при нехватке места для ожидаемого избытка и положительном экономическом эффекте. При совместном управлении Solar и SEM используют доступные значения без проверки возраста отчёта датчика и без ожидания повторного опроса.
