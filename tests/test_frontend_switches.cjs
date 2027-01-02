@@ -18,9 +18,7 @@ const displayOrder=values=>[values[0],...values.slice(2)];
 async function checkModes(page, states) {
   const modes = await page.getByRole("switch").evaluateAll(buttons => buttons.map(button => {
     const track = button.querySelector(".track");
-    const thumb = getComputedStyle(track, "::after");
-    const offset = thumb.transform === "none" ? 0 : new DOMMatrix(thumb.transform).m41;
-    const center = parseFloat(thumb.left) + offset + parseFloat(thumb.width) / 2;
+    const thumb = track.getBoundingClientRect();
     const [r, g, b] = getComputedStyle(track).backgroundColor.match(/\d+/g).map(Number);
     const rect = button.getBoundingClientRect();
     return {
@@ -28,8 +26,9 @@ async function checkModes(page, states) {
       text: button.textContent.trim(),
       checked: button.getAttribute("aria-checked"),
       color: g > r && g > b ? "green" : r === g && g === b ? "gray" : "other",
-      right: center > track.clientWidth / 2,
-      fits: rect.height >= 44 && rect.left >= 0 && rect.right <= innerWidth,
+      right: thumb.left + thumb.width / 2 > rect.left + rect.width / 2,
+      fits: rect.height >= 44 && rect.left >= 0 && rect.right <= innerWidth &&
+        thumb.left >= rect.left && thumb.right <= rect.right && track.scrollWidth <= track.clientWidth,
     };
   }));
   assert.deepEqual(modes, displayOrder(states.map((state, i) => ({
@@ -79,7 +78,7 @@ async function run(engine, executablePath, device) {
         }};
       };
     }, entities);
-    const modes = page.getByRole("switch");
+    const modes = page.locator("[data-switch]");
     for (const [lang, names] of Object.entries(labels)) {
       const send = states => page.evaluate(([lang, states]) => publish(lang, states), [lang, states]);
       const states = ["on", "off", "off", "on", "off"];
@@ -216,13 +215,23 @@ async function run(engine, executablePath, device) {
       // the opposite for each of the three outputs.
       const managed=page.locator('.mode-line [data-switch]:not([data-switch="switch.sem_import_control"])');
       const goal=page.locator('[data-entity="number.sem_export_target"]');
-      const automatic={en:"Auto",ru:"Авто",he:"אוטומטי"}[lang];
+      const pause={en:"Paused",ru:"Пауза",he:"בהשהיה"}[lang];
       const manual={en:"Manual",ru:"Вручную",he:"ידני"}[lang];
       const release={en:/Optimization/,ru:/Оптимизация/,he:/מיטוב/}[lang];
       const checkOutputs=async values=>{
-        assert.deepEqual(await managed.allTextContents(),values);
-        assert.deepEqual(await managed.evaluateAll(nodes=>nodes.map(n=>n.getAttribute("aria-checked"))),
-          values.map(x=>x==="—"?null:String(x==="ON")));
+        assert.deepEqual(await managed.allTextContents(),["AUTO","AUTO","AUTO"]);
+        const notes=values.map(v=>"Solar Forecast · "+(v==="—"?pause:v));
+        assert.deepEqual(await managed.evaluateAll(nodes=>nodes.map(n=>n.parentNode.querySelector("[data-mode-note]").textContent)),notes);
+        // AUTO stays centered across output changes, even when a decision expires.
+        assert.ok(await managed.evaluateAll((nodes,notes)=>nodes.every((n,i)=>{
+          const thumb=n.querySelector(".track"),box=thumb.getBoundingClientRect(),rail=n.getBoundingClientRect();
+          const [r,g,b]=getComputedStyle(thumb).backgroundColor.match(/\d+/g).map(Number);
+          return Math.abs(box.left+box.right-rail.left-rail.right)<1 && thumb.scrollWidth<=thumb.clientWidth &&
+            rail.height>=44 && !n.hasAttribute("aria-checked") && !n.hasAttribute("role") &&
+            n.getAttribute("aria-label").includes("AUTO · "+notes[i]) &&
+            (n.parentNode.dataset.mode==="paused"?r>g&&g>b:b>g&&g>r);
+        }),notes));
+        assert.equal(await page.getByRole("switch").count(),1);
         assert.equal(await page.locator(".mode-line details,.mode-line summary,.mode-line button:not(.mode-switch),[data-owner]").count(),0);
         assert.equal(await page.locator("[data-switch]:disabled").count(),3);
         assert.ok(await managed.evaluateAll(nodes=>nodes.every(n=>n.disabled&&
@@ -239,9 +248,12 @@ async function run(engine, executablePath, device) {
       assert.equal(await goal.getAttribute("placeholder"),"—");
       assert.match(await page.locator("[data-band-help]").textContent(),/SEM/);
       assert.equal(await page.locator(".mode-line[data-mode=auto]").count(),3);
-      assert.equal(await page.locator(".mode-line[data-mode=manual] small").textContent(),manual);
+      assert.equal(await page.locator(".mode-line[data-mode=manual] small").textContent(),"SEM · "+manual);
       assert.match(await page.locator("[data-model-notice]").textContent(),release);
-      assert.deepEqual(await page.locator(".mode-line[data-mode=auto] small").allTextContents(),Array(3).fill(automatic));
+      if(process.env.PREVIEW_DIR){
+        await page.evaluate(()=>scrollTo(0,0));
+        await page.screenshot({fullPage:true,scale:"css",path:path.join(process.env.PREVIEW_DIR,"sem-night-"+engine.name()+"-"+lang+".png")});
+      }
       await page.setViewportSize({width:320,height:640});
       assert.ok(await page.locator("ha-card").evaluate(el=>[el,...el.querySelectorAll(".mode-line")].every(n=>
         n.scrollWidth<=n.clientWidth+1&&n.getBoundingClientRect().right<=innerWidth+1)));
@@ -292,7 +304,8 @@ async function run(engine, executablePath, device) {
         assert.doesNotMatch(await policy.textContent(),/ON|OFF/);
       }
       await report("night",{...live,outputs_until:Date.now()/1000+0.45});
-      assert.equal(await managed.last().textContent(),"ON");
+      assert.equal(await managed.last().textContent(),"AUTO");
+      assert.equal(await page.locator(".mode-line[data-mode=auto] small").last().textContent(),"Solar Forecast · ON");
       await page.locator(".mode-line[data-mode=paused]").first().waitFor({timeout:2500});
       await checkOutputs(["—","—","—"]);
       await report("telemetry",{...live,policy:"telemetry",telemetry_issue:"bms_charge",telemetry_problem:"stale",
@@ -309,6 +322,12 @@ async function run(engine, executablePath, device) {
       assert.equal(await page.locator(".mode-line[data-mode=manual]").count(),4);
       assert.deepEqual(await modes.allTextContents(),["ON","OFF","ON","OFF"]);
       assert.equal(await page.locator("[data-switch]:disabled").count(),0);
+      assert.equal(await page.getByRole("switch").count(),4);
+      assert.equal(await page.locator('[data-position="AUTO"]').count(),0);
+      if(process.env.PREVIEW_DIR){
+        await page.evaluate(()=>scrollTo(0,0));
+        await page.screenshot({fullPage:true,scale:"css",path:path.join(process.env.PREVIEW_DIR,"sem-manual-"+engine.name()+"-"+lang+".png")});
+      }
       assert.ok(await goal.isEnabled());
       assert.equal(await goal.inputValue(),"10000");
       assert.doesNotMatch(await page.locator("[data-band-help]").textContent(),/SEM/);

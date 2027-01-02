@@ -4,7 +4,7 @@
 
 ### Текущий план
 
-**Solar Yield Forecast 1.27.0 и SEM 4.10.0** работают вместе. В Solar выберите **Оптимизация → Управление по модели**. В настройках оптимизатора проверьте **Целевой заряд к закату, %** и разрешённый экспорт. По умолчанию цель равна 90%. При обновлении сохраняется ваша настройка.
+**Solar Yield Forecast 1.27.0 и SEM 4.10.1** работают вместе. В Solar выберите **Оптимизация → Управление по модели**. В настройках оптимизатора проверьте **Целевой заряд к закату, %** и разрешённый экспорт. По умолчанию цель равна 90%. При обновлении сохраняется ваша настройка.
 
 По умолчанию SEM меняет лимит плавно, до **200 Вт/мин**. Для инвертора с шагом 100 Вт это один шаг за 30 секунд. Solar пересчитывает цель экспорта примерно каждые пять минут и при изменении условий. В истории Home Assistant доступен датчик `sensor.sem_active_export_target`.
 
@@ -19,7 +19,9 @@
 
 Solar рассчитывает, сколько мощности можно отдавать в сеть, чтобы оставшейся солнечной энергии хватило для дома и достижения цели к концу выработки. При слабом прогнозе зарядка может начаться утром. Утренняя продажа из батареи возможна только при нехватке места для ожидаемого избытка и положительном экономическом эффекте.
 
-На графике жёлтым показана фактическая выработка. В SEM под тумблером видна надпись **Авто**. Поле **Цель экспорта** показывает принятое значение в ваттах, включая 0 Вт. При отсутствии активной дневной цели отображается прочерк. После выключения модели возвращается ручная настройка.
+Тумблеры экспорта, утренней разрядки и ночного тарифа показывают, кто управляет каждой функцией. **OFF** слева и **ON** справа означают ручное управление в SEM. **AUTO** по центру означает, что управляет Solar Forecast. Под названием функции видно последнее подтверждённое решение. Например, **Solar Forecast · OFF** означает, что автоматика оставила функцию выключенной. Если подтверждения нет, рядом с **AUTO** появляется «Пауза». При потере связи вместо положения появляется прочерк.
+
+На графике жёлтым показана фактическая выработка. Поле **Цель экспорта** показывает принятое значение в ваттах, включая 0 Вт. При отсутствии активной дневной цели отображается прочерк. После выключения модели возвращается ручная настройка.
 
 ### Как проверить причину паузы
 
@@ -63,7 +65,7 @@ Solar рассчитывает, сколько мощности можно от�
 
 ### Current plan
 
-Use **Solar Yield Forecast 1.27.0 with SEM 4.10.0**. Enable **Model Control** in Solar → Optimization. Check the sunset SOC target and permitted export in the optimizer settings. Existing values are preserved. The default sunset target is 90%.
+Use **Solar Yield Forecast 1.27.0 with SEM 4.10.1**. Enable **Model Control** in Solar → Optimization. Check the sunset SOC target and permitted export in the optimizer settings. Existing values are preserved. The default sunset target is 90%.
 
 SEM normally changes the charge limit by up to **200 W/min** by default. On a 100 W device this means one step every 30 seconds. Solar recalculates the export target about every five minutes and when conditions change. Home Assistant records the accepted target in `sensor.sem_active_export_target`.
 
@@ -78,7 +80,9 @@ Adjust the rate in SEM from 100 to 1000 W/min. Manual step and delay settings st
 
 Solar finds the highest export setpoint that still leaves enough forecast PV to serve the house and reach the requested SOC by the end of production. Low generation can require an early start. Morning battery sales require insufficient space for otherwise curtailed solar energy and a positive economic result.
 
-Actual PV is yellow. SEM displays **Auto** below the switch and the accepted watts in the export field, including 0 W. A dash means there is no active daytime target. Switching off restores the manual setting.
+The export, morning discharge and night tariff switches show who controls each function. **OFF** on the left and **ON** on the right indicate manual control in SEM. **AUTO** in the middle means Solar Forecast is in control. The line below each heading shows the confirmed decision. For example, **Solar Forecast · OFF** means the model has left that function off. Without a confirmed decision, **AUTO** stays visible and the note says “Paused”. A dash replaces the switch position if the connection is lost.
+
+Actual PV is yellow. SEM shows the accepted target in watts, including 0 W. A dash means there is no active daytime target. Switching off restores the manual setting.
 
 ### How to check a pause
 
@@ -122,7 +126,7 @@ Solar's **Today** view is available to administrators. SEM places **Model Contro
 
 ### התוכנית הנוכחית
 
-השתמשו ב־**Solar Yield Forecast 1.27.0 וב־SEM 4.10.0** יחד. הפעילו את בקרת המודל במסך **מיטוב** ב־Solar. בהגדרות המיטוב בדקו את יעד הטעינה בשקיעה ואת מגבלת היצוא המותרת. ההגדרות הקיימות נשמרות. ברירת המחדל ליעד הטעינה היא 90%.
+השתמשו ב־**Solar Yield Forecast 1.27.0 וב־SEM 4.10.1** יחד. הפעילו את בקרת המודל במסך **מיטוב** ב־Solar. בהגדרות המיטוב בדקו את יעד הטעינה בשקיעה ואת מגבלת היצוא המותרת. ההגדרות הקיימות נשמרות. ברירת המחדל ליעד הטעינה היא 90%.
 
 כברירת מחדל SEM משנה את מגבלת הטעינה בהדרגה בקצב של עד **200 ואט לדקה**. בממיר עם צעד של 100 ואט מתבצע צעד כל 30 שניות. Solar מחשב את יעד היצוא בערך כל חמש דקות ובשינוי התנאים. היעד שאושר נשמר בהיסטוריה של `sensor.sem_active_export_target`.
 
@@ -137,7 +141,9 @@ Solar's **Today** view is available to administrators. SEM places **Model Contro
 
 Solar מחשב את יעד היצוא הגבוה ביותר שמשאיר מספיק אנרגיה לפי התחזית לצריכת הבית ולהגעה ליעד הטעינה בסוף הייצור. כשהתחזית נמוכה ייתכן שהטעינה תתחיל בבוקר. מכירה מהסוללה בבוקר אפשרית רק אם חסר מקום לעודפים הצפויים ויש תועלת כלכלית.
 
-הייצור בפועל מוצג בצהוב. ב־SEM מוצג מצב אוטומטי מתחת למתג, ובשדה יעד היצוא מופיע הערך שהתקבל בוואט, כולל 0. מקף מציין שאין יעד יום פעיל. בכיבוי המודל חוזרת ההגדרה הידנית.
+מתגי היצוא, פריקת הבוקר ותעריף הלילה מציגים מי שולט בכל פעולה. **OFF** משמאל ו־**ON** מימין מציינים שליטה ידנית ב־SEM. במצב **AUTO** שבמרכז, Solar Forecast מנהל את הפעולה. מתחת לכותרת מופיעה ההחלטה המאושרת. לדוגמה, **Solar Forecast · OFF** פירושו שהמודל השאיר את הפעולה כבויה. כשאין החלטה מאושרת, המתג נשאר במצב **AUTO** ומופיע הכיתוב ״בהשהיה״. בעת ניתוק מופיע מקף במקום מצב המתג.
+
+הייצור בפועל מוצג בצהוב. בשדה יעד היצוא ב־SEM מופיע הערך שהתקבל בוואט, כולל 0. מקף מציין שאין יעד יום פעיל. בכיבוי המודל חוזרת ההגדרה הידנית.
 
 ### בדיקת סיבת ההשהיה
 
