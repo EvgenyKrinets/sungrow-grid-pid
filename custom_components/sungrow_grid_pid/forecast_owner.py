@@ -7,10 +7,6 @@ from math import isfinite
 from .model_control import _finite, _reading
 from .telemetry import EvidenceError
 
-# Only the two explicitly bound, registry-verified Modbus current limits
-# use this lifetime. This is not an extension for other power or SOC data.
-BMS_CURRENT_MAX_AGE = 1200
-
 
 class ForecastOwner:
     master_contract = 1
@@ -46,8 +42,10 @@ class ForecastOwner:
         return self._lease["night"] if self._lease else self.tariff_enabled
 
     def telemetry_value(self, entity, unit, now, seconds):
-        """Return the measured value, checking the configured shadow separately."""
-        return self._telemetry.value(entity,unit,now,seconds)
+        """Accept stationary values during paired control, including its undo."""
+        paired = self._ready and (self.paired_master or self._lease is not None
+                                  or self._night_owner or self._morning_owner)
+        return self._telemetry.value(entity,unit,now,None if paired else seconds)
 
     def _read(self, entity, unit, now, seconds=90):
         return self.telemetry_value(entity,unit,now,seconds)
@@ -64,8 +62,8 @@ class ForecastOwner:
     def _limits(self, now):
         temperature = self._read("sensor.battery_temperature","°C",now,600)
         voltage = self._read("sensor.battery_voltage","V",now)
-        charge = self._read("sensor.bms_max_charging_current","A",now,BMS_CURRENT_MAX_AGE)
-        discharge = self._read("sensor.bms_max_discharging_current","A",now,BMS_CURRENT_MAX_AGE)
+        charge = self._read("sensor.bms_max_charging_current","A",now)
+        discharge = self._read("sensor.bms_max_discharging_current","A",now)
         if not (0<temperature<50 and 0<voltage<=1500 and 0<charge<=1000 and 0<discharge<=1000):
             key = ("battery_temperature" if not 0<temperature<50 else "battery_voltage"
                    if not 0<voltage<=1500 else "bms_max_charging_current"
@@ -123,6 +121,7 @@ class ForecastOwner:
                         or any(p[k]!=self._lease[k] for k in ("issued","checked","revision","expires","night",
                                                             "window","export","permitted_w","floor","reserve"))):
                     return "weather",None
+            manual_ceiling = 17000 if self.surplus_peer else p["permitted_w"]
             if (type(p["schema"]) is not int or p["schema"]!=1 or p["source"]!=source
                     or not isinstance(p["revision"],str) or len(p["revision"])!=32
                     or any(ch not in "0123456789abcdef" for ch in p["revision"])
@@ -133,19 +132,21 @@ class ForecastOwner:
                     or p["window"]!=self._window_id(now) or (p["night"] and not p["window"])
                     or ("night_only" in p and (type(p["night_only"]) is not bool or p["night_only"]!=passive))
                     or type(p["permitted_w"]) is not int or not 0<=p["permitted_w"]<=1000000
-                    or not passive and (not p["permitted_w"] or not 0<=self.params["export_target"]<=p["permitted_w"])
+                    or not passive and (not p["permitted_w"] or not 0<=self.params["export_target"]<=manual_ceiling)
                     or not 0<=p["reserve"]<=p["floor"]<=p["soc"]<=100 or p["capacity"]<=0):
                 return "invalid_plan",None
             if p["reserve"]!=reserve or p["soc"]!=soc:
                 return "battery",None
             if not passive:
-                enabled = self.hass.states.get("switch.export_power_limit")
+                enabled = self.hass.states.get(self.source_id("switch.export_power_limit"))
                 limit = self._read("number.export_power_limit","W",now,600)
-                if (self.setting("export_entity")!="sensor.export_power" or not enabled
+                if (self.setting("export_entity")!=self.source_id("sensor.export_power") or not enabled
                         or enabled.state!="on" or enabled.attributes.get("restored")
                         or limit<p["permitted_w"]):
                     raise EvidenceError("sensor.export_power_limit","unverified")
             self._bms = self._limits(now)
+            if not passive:
+                self._physical_export_cap = limit
             return "verified",p.copy()
         except EvidenceError as err:
             return self._evidence_error(err)
@@ -216,11 +217,8 @@ class ForecastOwner:
             if (not window or not normal.timestamp() < activated <= now.timestamp()
                     or window != current and not (ending and not current and now.timestamp()-activated < 86400)):
                 return None
-            # A reading from before scene activation cannot confirm its result.
-            for key in ("sensor.battery_max_discharge_power","sensor.ems_mode_selection_raw",
-                        "sensor.battery_forced_charge_discharge_cmd_raw"):
-                if self.hass.states.get(key).last_reported.timestamp() < activated:
-                    return None
+            # The current hardware mode and limit are checked by _night_step.
+            # Scene order identifies the supplier window without a sensor clock.
             return [normal.timestamp(), activated, window]
         except (AttributeError, TypeError, ValueError, OverflowError):
             return None
@@ -310,17 +308,13 @@ class ForecastOwner:
             if (not self._lease and self.paired_master and self._policy_reason=="telemetry"
                     and actual==low and owned.get("confirmed")
                     and owned.get("window") and owned["window"]==self._window_id(now)):
-                # A stale sample cannot authorize a transition, even if the
+                # A missing measurement cannot authorize a transition, even if the
                 # proposal expired. No lease is extended. The window still ends.
                 return False
             if not self._lease:
                 want = self.tariff_enabled and self._tariff_mode(now)=="discount"
             desired = low if want else high
             if actual==desired:
-                if owned.get("pending")==actual and owned.get("attempted"):
-                    report=self.hass.states.get("sensor.battery_max_discharge_power").last_reported
-                    if report.timestamp()<owned["attempted"]:
-                        return False
                 if self._scene_until>self.hass.loop.time() and (self._scene_fault or owned.get("pending")!=actual):
                     return False
                 self._tariff_applied_mode="discount" if want else "standard"
@@ -369,7 +363,7 @@ class ForecastOwner:
                 return False
             self._manual_observation = None
             # A prepared journal alone does not establish ownership. Check
-            # that a physical report at or after the call observed the result.
+            # both the requested and physical limit on the next tick.
             owned["attempted"]=self._tariff_now().timestamp()
             await self._owned_scene(scene)
             return False
@@ -544,7 +538,7 @@ class ForecastOwner:
         return dict(schema=1,paired=getattr(self._model_source(),"master_contract",None)==1,
                     owner="solar" if self.paired_master else "legacy" if self.model_enabled else "manual",
                     manual_grid=self.enabled,manual_night=self.tariff_enabled,manual_morning=self.morning_enabled,
-                    outputs=outputs, outputs_until=output_expiry, bms_limit=BMS_CURRENT_MAX_AGE,
+                    outputs=outputs, outputs_until=output_expiry, bms_limit=None,
                     grid=self.effective_grid,night=self.effective_night,morning=bool(self._morning_owner),
                     confirmed=self.morning_status=="Solar · active" and bool(self._morning_owner),
                     policy=self._policy_reason,window=current["window"] if current else None,

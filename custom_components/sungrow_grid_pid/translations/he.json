@@ -12,7 +12,9 @@
           "reserve_soc_entity": "רזרבת סוללה Battery Reserved SoC for Backup (%)",
           "forced_scene_entity": "סצנת Battery Forced Discharge",
           "forced_power_entity": "בקר הספק פריקה מאולצת (W)",
-          "discount_scene_entity": "סצנת תעריף לילה — ללא פריקת סוללה"
+          "discount_scene_entity": "סצנת תעריף לילה — ללא פריקת סוללה",
+          "ramp_w_min": "קצב שינוי טעינה אוטומטי (W/min)",
+          "configure_sources": "בדיקת חיישני הממיר וה־BMS"
         },
         "data_description": {
           "export_entity": "הספק הייצוא בפועל לרשת בוואט. בקר Grid Target משתמש בנתון זה כדי לזהות חריגה מהיעד.",
@@ -22,7 +24,9 @@
           "reserve_soc_entity": "ערך Battery Reserved SoC for Backup של Sungrow. הפריקה המאולצת מסתיימת כאשר ה-SOC מגיע לערך זה.",
           "forced_scene_entity": "סצנה המפעילה בממיר את מצב Battery Forced Discharge. נדרשת לפריקת הבוקר בלבד.",
           "forced_power_entity": "ישות מספרית לכתיבת Battery forced charge discharge power. לפני התחלת הפריקה הבקר מגדיר בה את ההספק בוואט.",
-          "discount_scene_entity": "בחר Self-Consumption Mode (no battery discharge). הסצנה מופעלת בשעות ההנחה בלילה; יש לוודא שהיא באמת מונעת פריקת סוללה. מחוץ לחלון ההנחה מופעלת הסצנה הרגילה."
+          "discount_scene_entity": "בחר Self-Consumption Mode (no battery discharge). הסצנה מופעלת בשעות ההנחה בלילה; יש לוודא שהיא באמת מונעת פריקת סוללה. מחוץ לחלון ההנחה מופעלת הסצנה הרגילה.",
+          "ramp_w_min": "בטעינה מעודפים, בקצב 200 ואט לדקה צעד של 100 ואט נמשך 30 שניות.",
+          "configure_sources": "מקורות רגילים מזוהים אוטומטית. סמנו כדי לבדוק או להחליף אותם."
         }
       },
       "remove": {
@@ -30,6 +34,30 @@
         "description": "נמצאה רשומת תצורה קיימת של Sungrow Energy Manager. אישור ההסרה ימחק את הרשומה ואת הישויות שלה, אך לא יפגע באינטגרציות אחרות.",
         "data": {
           "confirm": "כן, להסיר את Sungrow Energy Manager"
+        }
+      },
+      "sources": {
+        "title": "קריאות הממיר וה־BMS",
+        "description": "בחרו קריאות מממיר אחד. לקריאה חוזרת בחרו חיישני רגיסטרים עצמאיים. שדה ריק מפעיל זיהוי אוטומטי. הספק טעינה בפועל מסייע לצמצם מגבלת לילה גבוהה. בהיעדר קריאה נדרשת הפעולה המתאימה תיחסם.",
+        "data": {
+          "battery_charging_power": "הספק טעינה בפועל (W או kW, חיובי)",
+          "battery_temperature": "טמפרטורת הסוללה (°C)",
+          "battery_voltage": "מתח הסוללה (V)",
+          "bms_max_charging_current": "מגבלת זרם טעינה של BMS (A)",
+          "bms_max_discharging_current": "מגבלת זרם פריקה של BMS (A)",
+          "export_power_raw": "הספק רשת עם סימן (יצוא חיובי, W)",
+          "charge_readback": "קריאה חוזרת של מגבלת הטעינה (W)",
+          "reserve_readback": "קריאה חוזרת של העתודה (%)",
+          "export_limit_enabled": "הפעלת מגבלת היצוא",
+          "export_limit_number": "מגבלת יצוא בממיר (W)",
+          "export_limit_readback": "קריאה חוזרת של מגבלת היצוא (W)",
+          "discharge_readback": "קריאה חוזרת של מגבלת הפריקה (W)",
+          "ems_mode_selection_raw": "קוד מצב EMS",
+          "forced_command_raw": "קוד פקודת טעינה או פריקה כפויה",
+          "battery_min_soc": "אחוז טעינה מזערי של הממיר",
+          "forced_readback": "קריאה חוזרת של הספק כפוי (W)",
+          "total_battery_charge_from_pv": "טעינה מצטברת מהשמש (kWh)",
+          "total_battery_charge": "טעינה מצטברת מכל המקורות (kWh)"
         }
       }
     },
@@ -42,7 +70,11 @@
       "entity_not_found": "Entity not found",
       "entity_unavailable": "Entity unavailable",
       "entity_not_numeric": "Sensor is not numeric",
-      "charge_range": "Invalid charge control range: max must be greater than min"
+      "charge_range": "Invalid charge control range: max must be greater than min",
+      "duplicate_source": "בחרו מקורות נפרדים",
+      "wrong_source": "לחיישן הזה תפקיד אחר",
+      "wrong_unit": "בדקו את יחידות המדידה שבכותרת",
+      "invalid_rate": "בחרו 100 עד 1000 ואט לדקה בקפיצות של 100"
     }
   },
   "options": {
@@ -58,7 +90,9 @@
           "reserve_soc_entity": "רזרבת סוללה Battery Reserved SoC for Backup (%)",
           "forced_scene_entity": "סצנת Battery Forced Discharge",
           "forced_power_entity": "בקר הספק פריקה מאולצת (W)",
-          "discount_scene_entity": "סצנת תעריף לילה — ללא פריקת סוללה"
+          "discount_scene_entity": "סצנת תעריף לילה — ללא פריקת סוללה",
+          "ramp_w_min": "קצב שינוי טעינה אוטומטי (W/min)",
+          "configure_sources": "בדיקת חיישני הממיר וה־BMS"
         },
         "data_description": {
           "export_entity": "הספק הייצוא בפועל לרשת בוואט. בקר Grid Target משתמש בנתון זה כדי לזהות חריגה מהיעד.",
@@ -68,7 +102,33 @@
           "reserve_soc_entity": "ערך Battery Reserved SoC for Backup של Sungrow. הפריקה המאולצת מסתיימת כאשר ה-SOC מגיע לערך זה.",
           "forced_scene_entity": "סצנה המפעילה בממיר את מצב Battery Forced Discharge. נדרשת לפריקת הבוקר בלבד.",
           "forced_power_entity": "ישות מספרית לכתיבת Battery forced charge discharge power. לפני התחלת הפריקה הבקר מגדיר בה את ההספק בוואט.",
-          "discount_scene_entity": "בחר Self-Consumption Mode (no battery discharge). הסצנה מופעלת בשעות ההנחה בלילה; יש לוודא שהיא באמת מונעת פריקת סוללה. מחוץ לחלון ההנחה מופעלת הסצנה הרגילה."
+          "discount_scene_entity": "בחר Self-Consumption Mode (no battery discharge). הסצנה מופעלת בשעות ההנחה בלילה; יש לוודא שהיא באמת מונעת פריקת סוללה. מחוץ לחלון ההנחה מופעלת הסצנה הרגילה.",
+          "ramp_w_min": "בטעינה מעודפים, בקצב 200 ואט לדקה צעד של 100 ואט נמשך 30 שניות.",
+          "configure_sources": "מקורות רגילים מזוהים אוטומטית. סמנו כדי לבדוק או להחליף אותם."
+        }
+      },
+      "sources": {
+        "title": "קריאות הממיר וה־BMS",
+        "description": "בחרו קריאות מממיר אחד. לקריאה חוזרת בחרו חיישני רגיסטרים עצמאיים. שדה ריק מפעיל זיהוי אוטומטי. הספק טעינה בפועל מסייע לצמצם מגבלת לילה גבוהה. בהיעדר קריאה נדרשת הפעולה המתאימה תיחסם.",
+        "data": {
+          "battery_charging_power": "הספק טעינה בפועל (W או kW, חיובי)",
+          "battery_temperature": "טמפרטורת הסוללה (°C)",
+          "battery_voltage": "מתח הסוללה (V)",
+          "bms_max_charging_current": "מגבלת זרם טעינה של BMS (A)",
+          "bms_max_discharging_current": "מגבלת זרם פריקה של BMS (A)",
+          "export_power_raw": "הספק רשת עם סימן (יצוא חיובי, W)",
+          "charge_readback": "קריאה חוזרת של מגבלת הטעינה (W)",
+          "reserve_readback": "קריאה חוזרת של העתודה (%)",
+          "export_limit_enabled": "הפעלת מגבלת היצוא",
+          "export_limit_number": "מגבלת יצוא בממיר (W)",
+          "export_limit_readback": "קריאה חוזרת של מגבלת היצוא (W)",
+          "discharge_readback": "קריאה חוזרת של מגבלת הפריקה (W)",
+          "ems_mode_selection_raw": "קוד מצב EMS",
+          "forced_command_raw": "קוד פקודת טעינה או פריקה כפויה",
+          "battery_min_soc": "אחוז טעינה מזערי של הממיר",
+          "forced_readback": "קריאה חוזרת של הספק כפוי (W)",
+          "total_battery_charge_from_pv": "טעינה מצטברת מהשמש (kWh)",
+          "total_battery_charge": "טעינה מצטברת מכל המקורות (kWh)"
         }
       }
     },
@@ -76,7 +136,11 @@
       "entity_not_found": "Entity not found",
       "entity_unavailable": "Entity unavailable",
       "entity_not_numeric": "Sensor is not numeric",
-      "charge_range": "Invalid charge control range: max must be greater than min"
+      "charge_range": "Invalid charge control range: max must be greater than min",
+      "duplicate_source": "בחרו מקורות נפרדים",
+      "wrong_source": "לחיישן הזה תפקיד אחר",
+      "wrong_unit": "בדקו את יחידות המדידה שבכותרת",
+      "invalid_rate": "בחרו 100 עד 1000 ואט לדקה בקפיצות של 100"
     }
   }
 }

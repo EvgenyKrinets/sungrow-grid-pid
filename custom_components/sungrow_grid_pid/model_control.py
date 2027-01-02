@@ -55,6 +55,12 @@ class ModelControl:
     weather_contract = 2
     weather_hold_seconds = 30
     adaptive_contract = 1
+    surplus_contract = 1
+
+    @property
+    def surplus_peer(self):
+        contract = getattr(self._model_source(), "surplus_contract", None)
+        return self.paired_master and type(contract) is int and contract == self.surplus_contract
 
     def _init_model(self, saved):
         self.model_enabled = saved.get("model_enabled") is True
@@ -64,6 +70,17 @@ class ModelControl:
         self.restore_blocked = False
         self._adaptive_last = None
         self._adaptive_time = 0.
+        self._surplus = False
+        self._new_surplus = False
+        self._idle_since = None
+        self._idle_peak = 0.
+        self._last_policy = None
+        self._last_peer = None
+        self._holding_charge = False
+        self._last_adjustment = self._freeze_started = None
+        self._charge_hint_w = 0
+        self._last_clip_increase = self._clip_locked_revision = None
+        self._physical_export_cap = None
         self.model_target_w = self.model_gain = self.model_expires_at = None
         self.model_status = self.model_reason = "waiting" if self.model_enabled else "off"
         self._model_retry = self._model_ack = 0
@@ -85,11 +102,22 @@ class ModelControl:
         }.get(reason, "paused")
         plan = plan or {}
         target = plan.get("target_w")
-        if self.model_target_w != target:
+        if self.model_target_w != target and not (self._surplus and plan.get("objective") == "surplus"):
             self.direction, self.started = 0, None
         if target is None or target == self.params["export_target"] and not self._lease:
             self._model_observed_charge = None
         self.model_status, self.model_reason = status, reason
+        self._holding_charge = False
+        self._freeze_started = None
+        if not self._surplus:
+            self._new_surplus = True
+        self._surplus = plan.get("objective") == "surplus"
+        if self._surplus:
+            self._last_policy = self._lease
+            self._last_peer = self._model_source()
+        else:
+            self._last_policy = self._last_peer = self._idle_since = None
+        self._charge_hint_w = plan["day"].get("charge_hint_w", 0) if self._surplus else 0
         self.model_target_w = target
         self.model_gain = plan.get("gain")
         self.model_expires_at = plan.get("expires_at")
@@ -103,7 +131,8 @@ class ModelControl:
         return tuple(plan.get(k) for k in (
             "source", "date", "revision", "issued_at", "expires_at", "checked_at",
             "target_w", "baseline_w", "reserve_pct", "soc_pct", "gain", "adaptive", "authorized_w",
-        ))
+            "objective",
+        )) + (plan.get("day", {}).get("charge_hint_w"),)
 
     def _model_source(self):
         data = getattr(self.hass, "data", {})
@@ -200,7 +229,8 @@ class ModelControl:
                 return "telemetry", None
         except (TypeError, ValueError, KeyError, AttributeError, OverflowError):
             return "telemetry", None
-        if plan.get("adaptive") and plan["target_w"] != self._adaptive_last:
+        if (plan.get("adaptive") and plan.get("objective") != "surplus"
+                and plan["target_w"] != self._adaptive_last):
             if (self._adaptive_last is not None and plan["target_w"] != plan["baseline_w"]
                     and self.hass.loop.time()-self._adaptive_time < 900):
                 return "settling", None
@@ -249,6 +279,12 @@ class ModelControl:
             return False
         target, baseline = plan.get("target_w"), plan.get("baseline_w")
         day = plan["day"]
+        surplus = plan.get("objective") == "surplus"
+        if "objective" in plan:
+            hint = day.get("charge_hint_w", 0)
+            if (not surplus or not self.surplus_peer or plan.get("adaptive") != 1
+                    or type(hint) is not int or not 0 <= hint <= 1000000):
+                return False
         if "adaptive" in plan or "authorized_w" in plan:
             cap = plan.get("authorized_w")
             revision = plan.get("revision")
@@ -258,15 +294,18 @@ class ModelControl:
                     or day.get("grid_kwh") != 0 or day.get("morning_kwh") != 0
                     or plan.get("version") != 2 or type(plan.get("adaptive")) is not int
                     or plan["adaptive"] != 1 or type(cap) is not int or cap <= 0
-                    or type(target) is not int or type(baseline) is not int or max(target,baseline)>cap
-                    or self.setting("export_entity") != "sensor.export_power"):
+                    or type(target) is not int or type(baseline) is not int or target>cap
+                    or not surplus and baseline>cap
+                    or self.setting("export_entity") != self.source_id("sensor.export_power")):
                 return False
-            enabled = self.hass.states.get("switch.export_power_limit")
+            enabled = self.hass.states.get(self.source_id("switch.export_power_limit"))
             if not enabled or enabled.attributes.get("restored") or enabled.state != "on":
                 return False
             try:
-                measured = _reading(self.hass.states.get("sensor.export_power_limit"), "W", now, 600)
-                setting = _reading(self.hass.states.get("number.export_power_limit"), "W")
+                measured = (self.telemetry_value("sensor.export_power_limit", "W", now, 600)
+                            if self.paired_master else
+                            _reading(self.hass.states.get(self.source_id("sensor.export_power_limit")), "W", now, 600))
+                setting = _reading(self.hass.states.get(self.source_id("number.export_power_limit")), "W")
             except (TypeError, ValueError, AttributeError, OverflowError):
                 return False
             if measured < cap or measured != setting or day.get("hold") is not self.effective_night:
@@ -280,7 +319,8 @@ class ModelControl:
             and 0 <= plan["reserve_pct"] <= plan["soc_pct"] <= 100
             and all(type(v) is int and 0 <= v <= 17000 and v % 100 == 0 for v in (target, baseline))
             and baseline == self.params["export_target"]
-            and plan["gain"] >= 0 and (target == baseline or plan["gain"] > 0)
+            # A sunset SOC target may cost more than leaving the manual setting.
+            and (surplus or plan["gain"] >= 0 and (target == baseline or plan["gain"] > 0))
             and day.get("target_w", target) == target and day.get("baseline_w", baseline) == baseline
             and day.get("date", plan["date"]) == plan["date"]
             and not any(day.get(k) for k in ("sell", "morning_kwh", "morning_slots", "grid_kwh"))
@@ -295,7 +335,7 @@ class ModelControl:
         state = self.hass.states.get(entity)
         # Includes recovery before Solar is loaded and after the model is off.
         value = (self.telemetry_value(entity, "W", self._tariff_now(), 600)
-                 if entity == "number.battery_max_charge_power" else _reading(state, "W"))
+                 if entity == self.source_id("number.battery_max_charge_power") else _reading(state, "W"))
         _validate_limit(state, value, readback=True)
         return value
 
@@ -418,6 +458,67 @@ class ModelControl:
         self.notify()
         return False
 
+    def _pending_surplus(self, reason):
+        """Freeze a confirmed command briefly while Solar computes a replacement.
+
+        A hold never extends a lease, starts a scene, or authorizes a write.
+        Ordinary withdrawal, OFF, a bad reading or changed binding still wins.
+        """
+        p, peer = self._last_policy, self._model_source()
+        if (not self._surplus or not self.surplus_peer or not p or peer is not self._last_peer
+                or self.model_status != "active"
+                or self.forced or self._model_cancel or not self._ready or self._resume_scene_pending
+                or self._morning_owner or self._night_owner or self._owner_restarting
+                or self.hass.loop.time() < self._model_pause_until):
+            return False
+        now = self._tariff_now()
+        try:
+            t = now.timestamp()
+            record = self._model_journal
+            if self._freeze_started is None:
+                self._freeze_started = t
+            if not record:
+                if reason == "telemetry" or self._model_observed_charge is None:
+                    return False
+                record = dict(command=self._model_observed_charge, entity_id=self.setting("charge_entity"))
+            if not (0 <= t-self._freeze_started < 30 and p["export"] and p["window"] == self._window_id(now)
+                    and p["issued"] <= t < min(p["expires"], self.model_expires_at, p["checked"]+3600)
+                    and record["entity_id"] == self.setting("charge_entity")):
+                return False
+            disagreement = (reason == "telemetry"
+                            and self._telemetry_error.get("telemetry_issue") == "export"
+                            and self._telemetry_error.get("telemetry_problem") == "mismatch")
+            if disagreement:
+                if t-self._freeze_started >= 5 or self._model_charge() != record["command"]:
+                    return False
+                self._read("sensor.export_power_raw", "W", now)
+            elif reason == "telemetry":
+                # During a number write the independent Modbus readback may lag.
+                # Never accept an unexpected value as an acknowledgement.
+                if (self.hass.loop.time() >= self._model_ack
+                        or self._telemetry_error.get("telemetry_issue") != "charge"
+                        or self._telemetry_error.get("telemetry_problem") != "mismatch"):
+                    return False
+                command = _reading(self.hass.states.get(record["entity_id"]), "W")
+                raw = self._read("sensor.battery_max_charge_power", "W", now)
+                if {raw, command} != {record["command"], record["previous"]}:
+                    return False
+            elif reason in ("no_plan", "waiting"):
+                if (not peer.surplus_refresh_pending(self)
+                        or self._model_charge() != record["command"]):
+                    return False
+            else:
+                return False
+            enabled = self.hass.states.get(self.source_id("switch.export_power_limit"))
+            return (enabled is not None and enabled.state == "on" and not enabled.attributes.get("restored")
+                    and self._read("number.export_power_limit", "W", now) >= p["permitted_w"]
+                    and (disagreement or self._read(self.setting("export_entity"), "W", now) >= 0)
+                    and p["floor"] <= self._read(self.setting("soc_entity"), "%", now) <= 100
+                    and self._read(self.setting("reserve_soc_entity"), "%", now) == p["reserve"]
+                    and self._limits(now)["charge_w"] >= record["command"])
+        except (ValueError, KeyError, TypeError, AttributeError, OverflowError):
+            return False
+
     async def _select_model(self):
         """Return False while a device command is unresolved or telemetry unsafe."""
         record = self._model_journal
@@ -429,6 +530,12 @@ class ModelControl:
         if not self.model_enabled:
             return True
         reason, plan = self._model_input()
+        if not plan and self._pending_surplus(reason):
+            self._holding_charge = True
+            self.direction, self.started = 0, None
+            self.status = "Grid Target: waiting for confirmation"
+            self.notify()
+            return False
         if not plan or record and plan["target_w"] == plan["baseline_w"] and not self.paired_master:
             await self._release_model(reason if not plan else "waiting")
             if (record or not self.effective_grid or self._lease or self.paired_master
@@ -487,7 +594,86 @@ class ModelControl:
             "number", "set_value", {"entity_id": entity, "value": value}, blocking=True
         )
 
-    async def _adjust_charge(self, entity, charge, desired, export):
+    def _ramp(self, step):
+        # One device-aligned increment, no catch-up bursts after a delay.
+        delta = max(1, math.floor(100 / step + 1e-9)) * step
+        return delta, max(10., 60 * delta / self.ramp_w_min)
+
+    def _charge_feedback(self):
+        """Optional, positive charging power. Never authorize more power with it."""
+        state = self.hass.states.get(self.source_id("sensor.battery_charging_power"))
+        try:
+            unit = state.attributes["unit_of_measurement"]
+            value = _reading(state, unit) * {"W": 1., "kW": 1000.}[unit]
+            if not isinstance(state.state, bool) and value >= 0:
+                return value
+        except (KeyError, AttributeError, TypeError, ValueError, OverflowError):
+            pass
+        return None
+
+    def _idle_ceiling(self, now, charge, low, step):
+        # A high manual overnight *limit* can hide almost zero actual charging.
+        # Trim only spare allowance on takeover, never a running 10 kW load.
+        if not self._new_surplus:
+            return None
+        actual = self._charge_feedback()
+        if actual is None or charge - actual <= max(200, step):
+            self._idle_since = None
+            self._new_surplus = False
+            return None
+        if self._idle_since is None:
+            self._idle_since, self._idle_peak = now, actual
+        self._idle_peak = max(self._idle_peak, actual)
+        if (now - self._idle_since).total_seconds() < 5:
+            return None
+        return min(charge, low + max(0, math.ceil((self._idle_peak-low)/step)) * step)
+
+    def _surplus_step(self, export, charge, low, high, step):
+        """Keep both ends of the export range reachable with a nonzero dead band."""
+        target = self.model_target_w
+        physical = self._physical_export_cap
+        band = min(self.params["dead_band"], 75., target / 2)
+        upper_band = min(band, (physical - target) / 2)
+        direction = 1 if export > target + upper_band else -1 if export < target - band else 0
+
+        def on_grid(value):
+            return low + math.floor((value - low) / step + 1e-9) * step
+
+        # A high previous charge limit must not block a downward step when
+        # the BMS has since reduced its allowable current.
+        ceiling = on_grid(min(high, self._bms["charge_w"]))
+        if ceiling < low:
+            return 0, low, False
+        if charge > ceiling:
+            return -1, ceiling, False
+        if self._lease["soc"] >= 100:
+            return -1, ceiling, False
+        finish_probing = False
+        meter_tolerance = min(step / 2, 50., band)
+        if target == physical and export >= physical - meter_tolerance and self._lease["soc"] < 100:
+            # At the hardware limit the meter cannot reveal clipped production.
+            # Open up to the predicted charge, then try at most one additional
+            # step per revision. No repeated ramp on a flat meter reading.
+            hint = max(low, on_grid(self._charge_hint_w))
+            if self._clip_locked_revision == self.model_revision:
+                direction = 0
+            elif charge < hint:
+                ceiling = min(ceiling, hint)
+                direction = 1
+            elif charge == hint:
+                direction, finish_probing = 1, True
+            else:
+                direction = 0
+        elif direction < 0 and target == physical and self._last_clip_increase == self.model_revision:
+            # Forecast overshot the available surplus. After correcting down,
+            # don't retry the same failed increase with an unchanged forecast.
+            finish_probing = True
+        elif direction > 0 and export < physical:
+            # Don't take a full step past a small positive export target.
+            ceiling = min(ceiling, on_grid(charge + max(step, export - target)))
+        return direction, ceiling, finish_probing
+
+    async def _adjust_charge(self, entity, charge, desired, export, *, trim_idle=False):
         """Single existing PID write path. Journal only temporary adjustments."""
         target = self.model_target_w
         if self.model_enabled and (self.paired_master or self._model_source() is None):
@@ -526,13 +712,22 @@ class ModelControl:
             if plan and self._model_charge() != charge:
                 await self._manual_model_override()
                 return False
+            feedback = self._charge_feedback() if trim_idle else None
             if (not plan or plan.get("mode") == "checking"
+                    or trim_idle and (feedback is None or feedback > desired)
                     or self._offer_identity(plan) != self._accepted_offer
                     or plan["target_w"] != target or self._model_cancel
                     or self.setting("charge_entity") != entity
                     or self._check_model_power(self._tariff_now()) != (export, charge)):
                 self._model_journal = before
                 await self.persist()
+                if (self._surplus and not self._model_cancel and self.surplus_peer
+                        and self.setting("charge_entity") == entity
+                        and (plan or reason == "waiting" or self._pending_surplus(reason))):
+                    # A newer sample/offer invalidates this prospective step only.
+                    # The previous confirmed command is still journalled.
+                    self.direction, self.started = 0, None
+                    return False
                 await self._release_model(reason if not plan else "waiting")
                 return False
             if (not self._restorable(entity, baseline)

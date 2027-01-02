@@ -182,7 +182,7 @@ class TestForecastOwner(IsolatedAsyncioTestCase):
         self.assertTrue(self.m.import_enabled)
         self.assertEqual(self.m.import_baseline,10)
 
-    async def test_missing_unverified_and_stale_inputs_no_scene(self):
+    async def test_missing_or_invalid_blocks_but_stationary_inputs_allow_scene(self):
         for key,bad in [("sensor.battery_temperature","unavailable"),("sensor.bms_max_charging_current",0),
                         ("number.reserve",21),("sensor.soc","nan"),("sensor.battery_voltage",-1),
                         ("sensor.bms_max_discharging_current",0),("sensor.export_power_limit",15000),
@@ -194,9 +194,10 @@ class TestForecastOwner(IsolatedAsyncioTestCase):
         with patch.object(charge,"state","25000"),patch.dict(charge.attributes,step=100):
             await self.step()
             self.assertEqual(self.m._policy_reason,"restore_unverified")
+        self.assertFalse(self.t.calls)
         with patch.object(self.t.states["sensor.battery_voltage"],"last_reported",self.t.now-timedelta(seconds=95)):
             await self.step()
-        self.assertFalse(self.t.calls)
+        self.assertEqual(self.t.calls,["scene.discount"])
 
     async def test_morning_once_physical_stop_and_restart(self):
         self.morning=True

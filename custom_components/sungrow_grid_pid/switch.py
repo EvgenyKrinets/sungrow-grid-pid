@@ -154,6 +154,8 @@ class ModelSwitch(SwitchEntity):
                 pass
         return {
             "revision": manager.model_revision,
+            **({"ramp_w_min": manager.ramp_w_min, "holding_charge": manager._holding_charge}
+               if manager._surplus else {}),
             "charge_readback": readback,
             "version": 1, "base_w": baseline, "grid": manager.effective_grid,
             "dispatch": manager.owner_display(),

@@ -84,8 +84,9 @@ class TelemetryTests(IsolatedAsyncioTestCase):
         self.s["sensor.import_power"].state="540"
         self.assertEqual(self.m._read("sensor.import_power","W",self.now,15),540)
         with patch.object(self.s["sensor.export_power_raw"],"last_reported",self.old):
+            self.assertEqual(self.m._read("sensor.export_power","W",self.now,30),0)
             with self.assertRaises(EvidenceError):
-                self.m._read("sensor.export_power","W",self.now,30)
+                self.tel.value("sensor.export_power","W",self.now,30)
 
     async def test_failed_poll_restart_and_duplicate_updates(self):
         for failure in ("unavailable","unknown"):
@@ -94,7 +95,7 @@ class TelemetryTests(IsolatedAsyncioTestCase):
             self.assertEqual(self.m.owner_display()["telemetry_problem"],"unavailable")
             self.s[BMS].state="40"
             await self.f.step()
-            self.assertEqual(self.m.owner_display()["telemetry_problem"],"startup")
+            self.assertTrue(self.m.owner_display()["night_verified"])
         self.m._telemetry = reboot = Telemetry(self.t.hass)
         reboot.registry = self.tel.registry
         self.s[BMS].last_reported=self.now+timedelta(milliseconds=1)
@@ -110,45 +111,35 @@ class TelemetryTests(IsolatedAsyncioTestCase):
             reboot.value(BMS,"A",later,90)
         self.assertFalse(self.t.calls)
 
-    async def test_bms_age_boundary_slow_cycle_does_not_legitimize_actions(self):
-        for key, issue in ((BMS, "bms_charge"), (BMS_OUT, "bms_discharge")):
-            for age in (1201, 1200, 1199, 601, 600, 91, 0):
-                with self.subTest(key=key, age=age):
-                    self.s[key].last_reported=self.old
-                    self.tel.observe()
-                    self.s[key].last_updated=self.now
-                    self.s[key].last_changed=self.old
-                    self.s[key].last_reported=self.now-timedelta(seconds=age)
-                    await self.f.step()
-                    status=self.m.owner_display()
-                    self.assertEqual(status["night_verified"],age<=1200)
-                    self.assertEqual(status["bms_limit"],1200)
-                    if age>1200:
-                        self.assertEqual(status["telemetry_issue"],issue)
-                        self.assertEqual(status["telemetry_limit"],1200)
-                        self.assertEqual(status["telemetry_age"],age)
-                        self.assertIsNone(status["revision"])
-                        self.assertEqual(status["outputs"],dict(grid=None,night=None,morning=None))
+    async def test_paired_values_need_no_timestamp_or_second_poll(self):
+        for when in (self.old, self.old-timedelta(days=10), None, self.now+timedelta(days=1)):
+            with self.subTest(stamp=when):
+                for state in self.s.values():
+                    state.last_reported=when
+                self.m._telemetry = Telemetry(self.t.hass)
+                self.m._telemetry.registry = self.tel.registry
+                await self.f.step()
+                status=self.m.owner_display()
+                self.assertTrue(status["night_verified"])
+                self.assertIsNone(status["bms_limit"])
+                self.assertNotIn("telemetry_problem",status)
+                self.assertEqual(status["outputs"],dict(grid=False,night=False,morning=False))
         self.assertFalse(self.t.calls)
         self.assertTrue(self.m.import_enabled)
 
-    async def test_slow_limit_only_for_known_current_channels(self):
-        for key in (BMS,BMS_OUT):
-            self.s[key].last_reported=self.now-timedelta(seconds=1199)
-        await self.f.step()
-        self.assertTrue(self.m.owner_display()["night_verified"])
-        for key, limit in (("sensor.battery_voltage",90),(DISCHARGE,90),
-                           ("sensor.battery_temperature",600),("sensor.battery_level",600),
-                           ("sensor.battery_reserved_soc_for_backup",600),
-                           ("sensor.ems_mode_selection_raw",30)):
+    async def test_stationary_control_still_requires_valid_current_measurements(self):
+        for key in (BMS, BMS_OUT, "sensor.battery_voltage", DISCHARGE,
+                    "sensor.battery_temperature", "sensor.battery_level",
+                    "sensor.battery_reserved_soc_for_backup", "sensor.ems_mode_selection_raw"):
             with self.subTest(key=key):
-                self.s[key].last_reported=self.now-timedelta(seconds=limit+1)
+                self.s[key].last_reported=self.old
                 await self.f.step()
-                status=self.m.owner_display()
-                self.assertFalse(status["night_verified"])
-                self.assertEqual(status["telemetry_limit"],limit)
-                self.s[key].last_reported=self.now
+                self.assertTrue(self.m.owner_display()["night_verified"])
+                with patch.object(self.s[key],"state","unknown"):
+                    await self.f.step()
+                    self.assertFalse(self.m.owner_display()["night_verified"])
                 await self.f.step()
+                self.assertTrue(self.m.owner_display()["night_verified"])
         self.assertFalse(self.t.calls)
 
     async def test_slow_sources_do_not_allow_wrong_registry_or_units(self):
@@ -182,13 +173,9 @@ class TelemetryTests(IsolatedAsyncioTestCase):
                 state.last_reported=begin if key in (BMS,BMS_OUT) else self.t.now
             await self.f.step()
             status=self.m.owner_display()
-            if age<=1200:
-                self.assertTrue(status["night_verified"])
-                self.assertEqual(status["night_window"],"2026-12-31/1381/0419")
-                self.assertEqual(status["outputs"],dict(grid=False,night=True,morning=False))
-            else:
-                self.assertEqual(status["telemetry_problem"],"stale")
-                self.assertFalse(status["night_verified"])
+            self.assertTrue(status["night_verified"])
+            self.assertEqual(status["night_window"],"2026-12-31/1381/0419")
+            self.assertEqual(status["outputs"],dict(grid=False,night=True,morning=False))
         self.s[BMS].last_reported=self.s[BMS_OUT].last_reported=self.t.now
         await self.f.step()
         self.assertTrue(self.m.owner_display()["night_verified"])
@@ -198,7 +185,7 @@ class TelemetryTests(IsolatedAsyncioTestCase):
                 self.assertFalse(self.m.owner_display()["night_verified"])
                 self.assertEqual(self.m.owner_display()["telemetry_problem"],"unavailable")
             await self.f.step()
-            self.assertEqual(self.m.owner_display()["telemetry_problem"],"startup")
+            self.assertTrue(self.m.owner_display()["night_verified"])
             await self.f.step(10)
             self.assertTrue(self.m.owner_display()["night_verified"])
         self.assertFalse(self.t.calls)
@@ -247,7 +234,9 @@ class TelemetryTests(IsolatedAsyncioTestCase):
         self.m._model_journal=dict(entity_id=CHARGE,baseline=20910,previous=20910,command=24910)
         self.s["sensor.battery_max_charge_power"].last_reported=self.old
         self.s[CHARGE].last_reported=self.now
-        await self.m.resume_after_restore()
+        self.m._ready=False
+        with self.assertLogs(level="WARNING"):
+            await self.m.resume_after_restore()
         self.assertTrue(self.m._model_journal)
         self.s[CHARGE].state="20910"
         self.s["sensor.battery_max_charge_power"].last_reported=self.now
@@ -269,7 +258,7 @@ class TelemetryTests(IsolatedAsyncioTestCase):
         await self.m.resume_after_restore()
         await self.f.step()
         self.assertFalse(self.t.calls)
-        self.assertFalse(self.m.owner_display()["night_verified"])
+        self.assertTrue(self.m.owner_display()["night_verified"])
         await self.f.step(1)
         self.assertTrue(self.m.owner_display()["night_verified"])
         self.assertEqual(self.m._tariff_applied_mode,"discount")
@@ -365,7 +354,7 @@ class TelemetryTests(IsolatedAsyncioTestCase):
         self.assertEqual(self.t.calls,[NORMAL])
         self.assertTrue(self.m.import_enabled)
 
-    async def test_observed_manual_scene_needs_new_physical_results(self):
+    async def test_observed_manual_scene_uses_mode_and_limit_without_report_time(self):
         self.m.tariff_enabled=True
         self.f.limit(10)
         self.f.hold=True
@@ -374,7 +363,7 @@ class TelemetryTests(IsolatedAsyncioTestCase):
         for key in (DISCHARGE,"sensor.ems_mode_selection_raw","sensor.battery_forced_charge_discharge_cmd_raw"):
             with patch.object(self.s[key],"last_reported",self.now-timedelta(seconds=2)):
                 await self.f.step()
-                self.assertFalse(self.m.owner_display()["night_verified"])
+                self.assertTrue(self.m.owner_display()["night_verified"])
         await self.f.step(1)
         self.assertTrue(self.m.owner_display()["night_verified"])
         self.assertFalse(self.t.calls)
@@ -416,18 +405,17 @@ class TelemetryTests(IsolatedAsyncioTestCase):
         self.assertIsNone(self.m._night_owner)
         self.assertFalse(self.t.calls)
 
-    async def test_readback_must_follow_scene_and_stale_samples_cant_cycle(self):
+    async def test_scene_needs_value_readback_and_stable_samples_cannot_cycle(self):
         self.f.hold=True
         self.s[DISCHARGE].last_reported=self.now-timedelta(seconds=3)
         async def scene(domain,service,data,blocking):
             self.t.calls.append(data["entity_id"])
-            self.f.limit(10 if data["entity_id"]==DISCOUNT else 25000)
         self.t.hass.services.async_call=scene
         await self.f.step()
         await self.f.step()
         self.assertFalse(self.m.owner_display()["night_verified"])
-        self.s[DISCHARGE].last_reported=self.now+timedelta(seconds=2)
-        self.t.now=self.s[DISCHARGE].last_reported
+        self.f.limit(10)
+        self.t.now=self.now+timedelta(seconds=2)
         await self.f.step()
         self.assertTrue(self.m.owner_display()["night_verified"])
         self.assertEqual(self.t.calls,[DISCOUNT])
@@ -436,8 +424,8 @@ class TelemetryTests(IsolatedAsyncioTestCase):
             if k!=BMS:
                 v.last_reported=self.t.now
         await self.f.step()
-        self.assertFalse(self.m.owner_display()["night_verified"])
-        self.assertIsNone(self.m._lease)
+        self.assertTrue(self.m.owner_display()["night_verified"])
+        self.assertIsNotNone(self.m._lease)
         self.assertEqual(self.t.calls,[DISCOUNT])
         await self.f.step(1)
         self.assertTrue(self.m.owner_display()["night_verified"])

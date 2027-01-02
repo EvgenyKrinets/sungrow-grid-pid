@@ -204,7 +204,7 @@ async function run(engine, executablePath, device) {
       for(const telemetry_issue of ["bms_charge","bms_discharge"]){
         await report("telemetry",{telemetry_issue,telemetry_problem:"stale",telemetry_age:541,telemetry_limit:90});
         assert.match(await status.textContent(),/541.*90/);
-        assert.match(await page.locator("[data-model-help]").textContent(),/90/);
+        assert.doesNotMatch(await page.locator("[data-model-help]").textContent(),/BMS|90/);
         assert.match(await status.textContent(),{ru:/Ждём опрос BMS/,en:/Waiting for a BMS reading/,he:/ממתינים לקריאת BMS/}[lang]);
         assert.doesNotMatch(await policy.textContent(),/OFF \/ ON \/ OFF/);
         assert.ok(await page.locator(".model").evaluate(el=>el.scrollWidth<=el.clientWidth));
@@ -214,45 +214,38 @@ async function run(engine, executablePath, device) {
       assert.doesNotMatch(await status.textContent(),/BMS|541|NaN|undefined|null/);
       // Native switches are manual intent. The paired controller may be doing
       // the opposite for each of the three outputs.
-      const managed=page.locator(".mode-line:has([data-owner]) [data-switch]");
-      const owners=page.locator("[data-owner]:visible");
-      const owner={en:"Controlled by Solar Forecast",ru:"Управляет Solar Forecast",he:"בשליטת Solar Forecast"}[lang];
+      const managed=page.locator('.mode-line [data-switch]:not([data-switch="switch.sem_import_control"])');
+      const goal=page.locator('[data-entity="number.sem_export_target"]');
+      const automatic={en:"Auto",ru:"Авто",he:"אוטומטי"}[lang];
       const manual={en:"Manual",ru:"Вручную",he:"ידני"}[lang];
       const release={en:/Optimization/,ru:/Оптимизация/,he:/מיטוב/}[lang];
       const checkOutputs=async values=>{
         assert.deepEqual(await managed.allTextContents(),values);
         assert.deepEqual(await managed.evaluateAll(nodes=>nodes.map(n=>n.getAttribute("aria-checked"))),
           values.map(x=>x==="—"?null:String(x==="ON")));
-        assert.equal(await owners.count(),3);
+        assert.equal(await page.locator(".mode-line details,.mode-line summary,.mode-line button:not(.mode-switch),[data-owner]").count(),0);
         assert.equal(await page.locator("[data-switch]:disabled").count(),3);
-        assert.ok(await managed.evaluateAll((nodes,owner)=>nodes.every(n=>n.disabled&&
-          n.getAttribute("aria-label").includes(owner)&&n.title.includes(owner)),owner));
-        assert.ok(await owners.evaluateAll((nodes,owner)=>nodes.every(n=>n.querySelector("summary").textContent.trim()===owner&&
-          n.querySelector("summary").getBoundingClientRect().height>=44&&n.querySelector("svg")),owner));
+        assert.ok(await managed.evaluateAll(nodes=>nodes.every(n=>n.disabled&&
+          n.getAttribute("aria-label").includes("Solar Forecast")&&n.title.includes("Solar Forecast"))));
+        assert.ok(await goal.isDisabled());
+        if(values[0]!=="ON")assert.equal(await goal.inputValue(),"");
         assert.equal(await page.locator("[data-switch='switch.sem_import_control']").isEnabled(),true);
       };
       const until=Date.now()/1000+110;
       const live={bms_limit:1200,outputs_until:until,outputs:{grid:false,night:true,morning:false}};
       await report("night",live);
       await checkOutputs(["OFF","OFF","ON"]);
-      assert.match(await page.locator("[data-model-help]").textContent(),/1200/);
+      assert.doesNotMatch(await page.locator("[data-model-help]").textContent(),/BMS|1200/);
+      assert.equal(await goal.getAttribute("placeholder"),"—");
+      assert.match(await page.locator("[data-band-help]").textContent(),/SEM/);
       assert.equal(await page.locator(".mode-line[data-mode=auto]").count(),3);
       assert.equal(await page.locator(".mode-line[data-mode=manual] small").textContent(),manual);
       assert.match(await page.locator("[data-model-notice]").textContent(),release);
-      const chip=owners.first().locator("summary");
-      if(device)await chip.tap();else await chip.press("Enter");
-      assert.ok(await owners.first().locator(".mode-tip").isVisible());
-      assert.match(await owners.first().locator(".mode-tip").innerText(),release);
-      assert.match(await chip.getAttribute("title"),release);
-      if(device)await chip.tap();else await chip.press("Space");
+      assert.deepEqual(await page.locator(".mode-line[data-mode=auto] small").allTextContents(),Array(3).fill(automatic));
       await page.setViewportSize({width:320,height:640});
       assert.ok(await page.locator("ha-card").evaluate(el=>[el,...el.querySelectorAll(".mode-line")].every(n=>
         n.scrollWidth<=n.clientWidth+1&&n.getBoundingClientRect().right<=innerWidth+1)));
       await page.setViewportSize(size);
-      if(process.env.PREVIEW_DIR){
-        await page.evaluate(()=>scrollTo(0,0));
-        await page.screenshot({fullPage:true,scale:"css",path:path.join(process.env.PREVIEW_DIR,"sem-owner-"+engine.name()+"-"+lang+".png")});
-      }
       // Disabled, synthetically re-enabled and queued activation paths all refuse writes.
       await managed.evaluateAll(nodes=>nodes.forEach(n=>{n.click();n.disabled=false;n.click();n.disabled=true}));
       await page.locator('[data-entity="number.sem_export_target"]').evaluate(n=>{
@@ -270,9 +263,27 @@ async function run(engine, executablePath, device) {
       await report("morning",{...live,policy:"morning",night_verified:false,night:false,morning:true,confirmed:true,
         outputs:{grid:false,night:false,morning:true}});
       await checkOutputs(["OFF","ON","OFF"]);
-      await update("on",{display:{...display,dispatch:{...dispatch,...live,grid:true,night:false,
-        outputs:{grid:true,night:false,morning:false}}}});
-      await checkOutputs(["ON","OFF","OFF"]);
+      const daytime={...display,dispatch:{...dispatch,...live,grid:true,night:false,
+        outputs:{grid:true,night:false,morning:false}}};
+      const autoTarget=(target_w,changes={})=>update("on",{display:daytime,target_w,gain:-1.75,...changes});
+      for(const watts of [12500,0,17000,8200]){
+        await autoTarget(watts);
+        await checkOutputs(["ON","OFF","OFF"]);
+        assert.equal(await goal.inputValue(),String(watts));
+        assert.match(await page.locator("[data-target-help]").textContent(),/Solar Forecast/);
+        assert.equal(await goal.evaluate(el=>getComputedStyle(el).opacity),"1");
+        assert.equal(await page.evaluate(()=>document.querySelector("sungrow-grid-pid-card")._hass.states["number.sem_export_target"].state),"10000");
+      }
+      assert.deepEqual(await page.evaluate(()=>calls.splice(0)),[]);
+      if(process.env.PREVIEW_DIR){
+        await page.evaluate(()=>scrollTo(0,0));
+        await page.screenshot({fullPage:true,scale:"css",path:path.join(process.env.PREVIEW_DIR,"sem-owner-"+engine.name()+"-"+lang+".png")});
+      }
+      await autoTarget(8200,{expires_at:Date.now()/1000+0.45});
+      await target.waitFor({state:"hidden",timeout:3000});
+      assert.equal(await goal.inputValue(),"");
+      await autoTarget(12000,{display:{...display,dispatch:{...daytime.dispatch,outputs:null}}});
+      assert.equal(await goal.inputValue(),"");
       for(const bad of [{outputs:null},{outputs:{grid:null,night:null,morning:null}},
           {outputs:{grid:true,night:true,morning:false}},{outputs_until:1},{outputs_until:until+500},{expires:1}]){
         await report("night",{...live,...bad});
@@ -292,16 +303,31 @@ async function run(engine, executablePath, device) {
       await page.evaluate(()=>{const card=document.querySelector("sungrow-grid-pid-card");card.hass={...card._hass,connected:false}});
       assert.deepEqual(await modes.allTextContents(),["—","—","—","—"]);
       assert.equal(await page.locator(".mode-line[data-mode=unavailable]").count(),4);
-      assert.equal(await owners.count(),0);
       await update("unavailable");
       assert.equal(await page.locator("[data-switch]:disabled").count(),3);
       await update("off",{model_status:"off",reason:"off",display:{...display,dispatch:{...dispatch,owner:"manual"}}});
-      assert.equal(await owners.count(),0);
       assert.equal(await page.locator(".mode-line[data-mode=manual]").count(),4);
       assert.deepEqual(await modes.allTextContents(),["ON","OFF","ON","OFF"]);
       assert.equal(await page.locator("[data-switch]:disabled").count(),0);
-      assert.ok(await page.locator('[data-entity="number.sem_export_target"]').isEnabled());
+      assert.ok(await goal.isEnabled());
+      assert.equal(await goal.inputValue(),"10000");
+      assert.doesNotMatch(await page.locator("[data-band-help]").textContent(),/SEM/);
+      // A manual draft interrupted by takeover must not be written, retained
+      // or replaced with the automatic target after switching back.
+      await goal.fill("7500");
+      await autoTarget(15300);
+      assert.equal(await goal.inputValue(),"15300");
+      await update("off",{model_status:"off",reason:"off",display:{...display,dispatch:{...dispatch,owner:"manual"}}});
+      assert.ok(await goal.isEnabled());
+      assert.equal(await goal.inputValue(),"10000");
+      await goal.blur();
       assert.deepEqual(await page.evaluate(()=>calls.splice(0)),[]);
+      await goal.fill("7500");
+      await goal.blur();
+      assert.deepEqual(await page.evaluate(()=>calls.splice(0)),[
+        ["number","set_value",{entity_id:"number.sem_export_target",value:7500}]
+      ]);
+      await page.evaluate(()=>pending.resolve());
       // A late manual-service completion cannot unlock controls claimed by Solar.
       await managed.first().click();
       await report("night",live);
